@@ -41,6 +41,8 @@ button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 button.ghost:hover{background:var(--panel2);border-color:transparent;color:var(--txt)}
 button.primary{background:var(--txt);border-color:var(--txt);color:var(--bg);font-weight:600}
 button.primary:hover{background:var(--txt);border-color:var(--txt);opacity:.86}
+button.primary.dirty{position:relative;padding-right:16px}
+button.primary.dirty::after{content:"";position:absolute;top:5px;right:6px;width:4px;height:4px;border-radius:50%;background:var(--warn)}
 button.danger{color:var(--danger);border-color:transparent;background:transparent}
 button.danger:hover{background:rgba(229,72,77,.08);border-color:rgba(229,72,77,.35)}
 button.icon{padding:6px;width:30px;height:30px;justify-content:center}
@@ -52,6 +54,9 @@ a{color:var(--txt);text-decoration:none;border-bottom:1px solid var(--line2)}
 a:hover{border-bottom-color:var(--txt)}
 code{font-family:var(--mono);font-size:.92em;background:var(--panel2);border-radius:4px;padding:1px 5px}
 svg.i{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:1px solid var(--muted);outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
+::selection{background:color-mix(in srgb,var(--txt) 18%,transparent)}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
@@ -177,6 +182,8 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
 .crumb .seg2{color:var(--dim)}
 .crumb .cur{color:var(--txt);font-weight:500;font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pathin{flex:1;min-width:200px;height:30px;font-family:var(--mono);font-size:12px}
+.fbtn{font-family:var(--mono);font-size:11px;padding:3px 7px;color:var(--muted);letter-spacing:.02em}
+.fbtn:hover{color:var(--txt)}
 .mini{font-size:10px;font-family:var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:2px 7px;background:transparent;white-space:nowrap;letter-spacing:.02em}
 .mini.dirty{color:var(--warn);border-color:rgba(217,165,58,.45)}
 .ed-wrap{flex:1;display:flex;min-height:0;position:relative;background:var(--bg)}
@@ -246,6 +253,8 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
 .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:60;padding:20px}
 .mask.on{display:grid;animation:fade .14s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+html.light .mask{background:rgba(0,0,0,.28)}
+html.light .scrim{background:rgba(0,0,0,.22)}
 .modal{width:min(580px,100%);max-height:82vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;box-shadow:none;animation:pop .16s ease}
 @keyframes pop{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
 .modal .mh{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}
@@ -304,8 +313,10 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
   .crumbbar{display:flex !important;order:3;flex:1 1 100%;max-width:none;justify-content:flex-start;padding:3px 9px;font-size:11.5px;gap:5px;border-radius:5px}
   .crumbbar b{max-width:150px}
   .crumbbar .br{max-width:90px;overflow:hidden}
+  body:not(.connected) .crumbbar{display:none !important}
   .hide-m{display:none !important}
   .only-m{display:inline-flex !important}
+  .side-foot{display:none}
 
   /* 连接面板变成全屏卡片 */
   .setup{
@@ -505,8 +516,8 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
         <svg class="i" style="color:var(--dim)"><use href="#i-file"/></svg>
         <input class="pathin" id="path" placeholder="path/to/file.md （新建时直接填完整路径）" spellcheck="false">
         <button class="ghost icon" id="btnMd" title="Markdown 预览" style="display:none"><svg class="i"><use href="#i-md"/></svg></button>
-        <button class="ghost" id="btnFsDown" title="缩小字号" style="padding:4px 8px;font-family:var(--mono);font-size:11px">A−</button>
-        <button class="ghost" id="btnFsUp" title="放大字号" style="padding:4px 8px;font-family:var(--mono);font-size:11px">A＋</button>
+        <button class="ghost fbtn" id="btnFsDown" title="缩小字号">A−</button>
+        <button class="ghost fbtn" id="btnFsUp" title="放大字号">A＋</button>
         <span class="mini" id="bSha" style="display:none">—</span>
       </div>
       <div class="ed-wrap">
@@ -898,6 +909,15 @@ function applyFilter(q){
     d.style.display = has ? '' : 'none';
     if(has) d.open = true;
   });
+  let tip = document.getElementById('filterEmpty');
+  if(!tip){
+    tip = document.createElement('div');
+    tip.id = 'filterEmpty'; tip.className = 'empty';
+    tip.textContent = '没有匹配的文件';
+    $('#tree').appendChild(tip);
+  }
+  const any = [...document.querySelectorAll('.tree .row')].some(r=>r.style.display !== 'none');
+  tip.style.display = (q && !any) ? '' : 'none';
 }
 
 function markActive(path){
@@ -927,7 +947,7 @@ function setDirty(v){
   const b = $('#saveDot');
   if(b) b.style.display = v ? '' : 'none';
   const btn = $('#btnSave');
-  btn.style.boxShadow = v ? '0 6px 22px rgba(47,111,224,.55)' : '';
+  btn.classList.toggle('dirty', !!v);
 }
 function guardDirty(){
   if(!S.dirty) return true;
@@ -1267,6 +1287,7 @@ $('#btnTree').onclick = openDrawer;
 $('#btnDrawerClose').onclick = closeDrawer;
 $('#scrim').onclick = ()=>{ closeDrawer(); closeMore(); closeSetup(); };
 $('#btnMore').onclick = ()=> $('#moreMask').classList.add('on');
+$('#crumbbar').onclick = ()=>{ if(isMobile()) openSetup(); };
 $('#moreClose').onclick = closeMore;
 $('#moreMask').onclick = e=>{ if(e.target.id === 'moreMask') closeMore(); };
 document.querySelectorAll('#moreMask [data-act]').forEach(b=>{
