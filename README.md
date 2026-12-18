@@ -1,3 +1,53 @@
-# github-repo-editor
+# GitHub 仓库编辑器 · Token 直连
 
-单文件网页工具：用 GitHub Token 直接读写仓库。
+一个**单文件、零后端**的网页工具：在浏览器里输入 GitHub Personal Access Token，直接读取和修改你的仓库文件。所有请求只发往 `api.github.com`，不经过任何第三方服务器。
+
+> 打开即用：下载 `index.html`，用浏览器打开即可；也可以直接部署到 GitHub Pages。
+
+## 功能
+
+| 模块 | 能力 |
+| --- | --- |
+| 认证 | 粘贴 PAT（`ghp_…` 或细粒度 `github_pat_…`），自动校验并显示账号与 scope |
+| 仓库 | 手填 `owner/repo`，或直接粘贴仓库网址自动解析；也可从账号下最近更新的 100 个仓库中点选 |
+| 分支 | 自动拉取分支列表，下拉切换，文件树随之刷新 |
+| 文件树 | 递归树一次拉全量，目录折叠、按名筛选（`Ctrl+K`）、显示文件大小、按扩展名着色的图标 |
+| 读取 | Contents API + Base64 解码（正确处理中文 / UTF-8）；超过 1 MB 自动改用 Blobs API；二进制文件识别为只读 |
+| 写入 | 改内容 → 填提交说明 → 「保存并提交」，走 `PUT /contents` 自动带原 sha 覆盖；改路径即新建文件 |
+| 删除 | `DELETE /contents` 带 sha，生成一次提交，可从历史找回 |
+| 提交记录 | 最近 30 条时间线，点「改动」展开按文件分组的 `+/−` 彩色 diff |
+| Issues | 只读列出打开的 Issue（过滤 PR），标签按仓库颜色渲染 |
+| Markdown | `.md` 文件支持预览（标题 / 列表 / 表格 / 代码块 / 引用 / 链接 / 图片） |
+| 界面 | 深浅色主题、可拖拽侧栏、字号调节、行号与字数统计、手机端自适应 |
+
+## 使用方法
+
+1. GitHub → **Settings → Developer settings → Personal access tokens**
+2. 细粒度 token 勾选目标仓库的 **Contents: Read and write**；要读提交与 Issue 再加 **Metadata: Read**
+3. 粘贴 token、填 `owner` / `repo`，点「连接」
+4. 左侧点文件读取，改完后填提交说明，点「保存并提交」
+
+## 快捷键
+
+- `Ctrl/⌘ + S` 保存并提交
+- `Ctrl + K` 聚焦文件搜索
+- `Tab` 插入两个空格
+- 侧栏右边缘可拖拽调宽
+
+## 安全说明
+
+- Token 只存在于页面内存中，只发往 `api.github.com`
+- 勾选「记住 Token」才会写入本机 `localStorage`，公共电脑请勿勾选
+- 用完可在 GitHub 上撤销该 token
+- 建议使用**细粒度 token**并只授权需要的仓库，不要用带 `delete_repo` 等管理权限的全权限 token
+
+## 限制
+
+- 单文件经 Contents API 读写，超过 1 MB 会自动用 Blobs API 读取
+- 二进制文件不可在线编辑
+- 带 token 的请求限流为 5000 次/小时
+- 不支持新建分支、提 PR、批量多文件提交（可通过 GitHub 网页完成）
+
+## License
+
+MIT

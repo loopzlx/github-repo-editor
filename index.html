@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub 仓库编辑器 · Token 直连</title>
+<style>
+/* ================= 主题变量 ================= */
+:root{
+  --bg:#0a0f16; --panel:#111922; --panel2:#16202b; --panel3:#1c2837;
+  --line:#22303f; --line2:#2d3d4f;
+  --txt:#e9eff7; --muted:#8b9bad; --dim:#65768a;
+  --accent:#3b82f6; --accent2:#22c55e; --danger:#f43f5e; --warn:#f59e0b; --purple:#a78bfa;
+  --sh:0 14px 40px rgba(0,0,0,.45);
+  --sh-sm:0 4px 14px rgba(0,0,0,.28);
+  --r:12px; --r-sm:8px;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --code-fs:12.7px; --side:326px;
+  color-scheme:dark;
+}
+html.light{
+  --bg:#f2f6fb; --panel:#ffffff; --panel2:#eff4fa; --panel3:#e7eef7;
+  --line:#dde6f0; --line2:#cddae8;
+  --txt:#0f1b28; --muted:#5b6b7c; --dim:#7b8b9c;
+  --accent:#2563eb; --accent2:#16a34a; --danger:#e11d48; --warn:#b45309; --purple:#7c3aed;
+  --sh:0 14px 40px rgba(15,27,40,.10);
+  --sh-sm:0 4px 14px rgba(15,27,40,.07);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font-family:var(--sans);color:var(--txt);font-size:14px;overflow:hidden;
+  display:flex;flex-direction:column;
+  background:
+    radial-gradient(1200px 620px at 12% -12%, rgba(59,130,246,.16), transparent 62%),
+    radial-gradient(900px 520px at 100% -6%, rgba(34,197,94,.12), transparent 58%),
+    var(--bg);
+}
+html.light body{
+  background:
+    radial-gradient(1100px 560px at 10% -14%, rgba(59,130,246,.10), transparent 60%),
+    radial-gradient(900px 480px at 100% -10%, rgba(34,197,94,.09), transparent 56%),
+    var(--bg);
+}
+button,input,textarea,select{font-family:inherit;font-size:13px;color:var(--txt)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .16s,background .16s,transform .12s,box-shadow .16s;white-space:nowrap}
+button:hover{border-color:var(--line2);background:var(--panel3)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.42;cursor:not-allowed;transform:none}
+button.ghost{background:transparent;border-color:transparent}
+button.ghost:hover{background:var(--panel2);border-color:var(--line)}
+button.primary{background:linear-gradient(180deg,#3f8bf8,#2f6fe0);border-color:#2b63cc;color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(47,111,224,.32)}
+button.primary:hover{filter:brightness(1.06);box-shadow:0 8px 22px rgba(47,111,224,.42)}
+button.danger{color:var(--danger)}
+button.danger:hover{background:rgba(244,63,94,.12);border-color:rgba(244,63,94,.5)}
+button.icon{padding:7px;width:32px;justify-content:center}
+input,textarea,select{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;transition:border-color .16s,box-shadow .16s}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.16)}
+input::placeholder,textarea::placeholder{color:var(--dim)}
+a{color:var(--accent);text-decoration:none}
+code{font-family:var(--mono);font-size:.92em;background:var(--panel3);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#3d5165;border-width:2px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ================= 顶栏 ================= */
+.topbar{
+  display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap;
+  background:color-mix(in srgb,var(--panel) 82%,transparent);
+  backdrop-filter:blur(14px) saturate(140%);
+  border-bottom:1px solid var(--line);
+  position:relative;z-index:20;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
+.logo{
+  width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(140deg,#3b82f6,#22c55e);color:#04140a;font-weight:800;font-size:12px;
+  box-shadow:0 6px 18px rgba(59,130,246,.32);position:relative;
+}
+.logo svg{width:17px;height:17px;stroke:#fff;stroke-width:2}
+.brand .sub{font-weight:400;font-size:11.5px;color:var(--dim);letter-spacing:0;margin-top:1px}
+.brand .ttl{display:flex;flex-direction:column;line-height:1.25}
+.spacer{flex:1}
+.crumbbar{display:flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12.5px;max-width:46vw;overflow:hidden}
+.crumbbar .sep{color:var(--dim)}
+.crumbbar b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbbar .br{display:inline-flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap}
+.status{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12px;color:var(--muted)}
+.status b{color:var(--txt);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--accent2);box-shadow:0 0 0 3px rgba(34,197,94,.18);animation:pulse 2.4s infinite}
+.dot.err{background:var(--danger);box-shadow:0 0 0 3px rgba(244,63,94,.18)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 2px rgba(34,197,94,.20)}50%{box-shadow:0 0 0 5px rgba(34,197,94,.06)}}
+.avatar{
+  width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;color:#fff;flex:none;
+  background:linear-gradient(140deg,#60a5fa,#a78bfa);letter-spacing:0;
+}
+.avatar.lg{width:28px;height:28px;font-size:12px}
+.avatar.sm{width:20px;height:20px;font-size:9.5px}
+
+/* ================= 连接条 ================= */
+.setup{
+  display:grid;grid-template-columns:minmax(230px,1.6fr) minmax(110px,.6fr) minmax(120px,.7fr) minmax(120px,.6fr) auto auto;
+  gap:10px;align-items:end;padding:12px 16px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--panel2) 70%,transparent);
+  transition:max-height .25s ease,opacity .2s,padding .25s;
+  max-height:220px;overflow:hidden;
+}
+body.connected .setup{max-height:0;padding-top:0;padding-bottom:0;opacity:0;border-bottom-color:transparent;pointer-events:none}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld label{font-size:11px;color:var(--dim);letter-spacing:.3px;text-transform:uppercase}
+.fld .wrap{display:flex;align-items:center;gap:6px}
+.fld input,.fld select{height:34px;width:100%}
+#token{font-family:var(--mono);font-size:12px}
+.setup .actions{display:flex;align-items:center;gap:8px;padding-bottom:1px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+.chk input{width:auto;height:auto;accent-color:var(--accent)}
+.scope{grid-column:1/-1;font-size:11.5px;color:var(--dim);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);background:var(--panel)}
+
+/* ================= 主区 ================= */
+main{flex:1;display:grid;grid-template-columns:var(--side) 1fr;min-height:0}
+aside{position:relative;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:color-mix(in srgb,var(--panel) 78%,transparent)}
+.splitter{position:absolute;right:-3px;top:0;bottom:0;width:7px;cursor:col-resize;z-index:12}
+.splitter::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:transparent;transition:background .15s}
+.splitter:hover::after,.splitter.drag::after{background:var(--accent)}
+
+.repocard{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.repocard .name{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13.5px;word-break:break-all}
+.repocard .name .r{color:var(--muted);font-weight:500}
+.repocard .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.repocard .desc{color:var(--muted);font-size:11.5px;margin-top:7px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tagchip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--muted);background:var(--panel2);font-family:var(--mono)}
+.tagchip.priv{color:var(--warn);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.10)}
+.tagchip.pub{color:var(--accent2);border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.10)}
+
+.side-head{display:flex;gap:7px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line)}
+.search{flex:1;display:flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:0 9px;height:32px}
+.search svg{color:var(--dim)}
+.search input{border:none;background:transparent;padding:0;height:100%;width:100%;font-size:12.5px}
+.search input:focus{box-shadow:none}
+.tree{flex:1;overflow:auto;padding:6px 6px 18px;font-size:13px}
+.tree .row{display:flex;align-items:center;gap:7px;padding:4.5px 8px;border-radius:7px;cursor:pointer;white-space:nowrap;position:relative;color:var(--txt)}
+.tree .row:hover{background:var(--panel2)}
+.tree .row .nm{overflow:hidden;text-overflow:ellipsis}
+.tree .row .sz{margin-left:auto;color:var(--dim);font-size:10.5px;font-family:var(--mono);flex:none;padding-left:6px}
+.tree .row.active{background:linear-gradient(90deg,rgba(59,130,246,.22),rgba(59,130,246,.05));box-shadow:inset 2px 0 0 var(--accent)}
+.tree .row.active .nm{font-weight:600}
+.tree details{position:relative}
+.tree details>summary{list-style:none;cursor:pointer;padding:4.5px 8px;border-radius:7px;display:flex;align-items:center;gap:7px;white-space:nowrap;color:var(--muted)}
+.tree details>summary::-webkit-details-marker{display:none}
+.tree details>summary:hover{background:var(--panel2);color:var(--txt)}
+.tree details>summary .chev{transition:transform .16s;color:var(--dim);width:12px;height:12px}
+.tree details[open]>summary .chev{transform:rotate(90deg)}
+.tree details>summary .nm{color:var(--txt);font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.tree details>summary .cnt{margin-left:auto;font-size:10px;color:var(--dim);font-family:var(--mono)}
+.tree details>div{padding-left:11px;margin-left:9px;border-left:1px solid var(--line)}
+.fic{width:15px;height:15px;flex:none;opacity:.95;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.folder-ic{color:#6ea8fe}
+.tree .empty{color:var(--dim);font-size:12px;padding:16px 12px;text-align:center;line-height:1.7}
+.side-foot{display:flex;gap:12px;padding:7px 12px;border-top:1px solid var(--line);font-size:10.5px;color:var(--dim);background:color-mix(in srgb,var(--panel2) 55%,transparent);flex-wrap:wrap}
+.side-foot kbd{font-family:var(--mono);font-size:9.5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted);background:var(--panel2)}
+.skel{height:11px;border-radius:5px;margin:9px 10px;background:linear-gradient(90deg,var(--panel2) 25%,var(--panel3) 50%,var(--panel2) 75%);background-size:200% 100%;animation:shim 1.2s infinite}
+@keyframes shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ================= 工作区 ================= */
+section.work{display:flex;flex-direction:column;min-width:0;min-height:0;background:transparent}
+.tabs{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.seg{display:flex;gap:3px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tab{background:transparent;border:none;border-radius:7px;padding:6px 12px;color:var(--muted);font-size:12.5px;gap:6px}
+.tab:hover{background:var(--panel3);color:var(--txt);border:none}
+.tab.on{background:var(--panel);color:var(--txt);font-weight:600;box-shadow:var(--sh-sm)}
+.tab .cnt{font-size:10px;font-family:var(--mono);background:var(--panel3);border-radius:999px;padding:0 5px;color:var(--muted)}
+.pane{flex:1;display:none;min-height:0;flex-direction:column}
+.pane.on{display:flex}
+
+/* 编辑 */
+.ed-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.crumb{display:flex;align-items:center;gap:4px;flex:1;min-width:180px;font-size:12px;color:var(--muted);overflow:hidden}
+.crumb .seg2{color:var(--dim)}
+.crumb .cur{color:var(--txt);font-weight:600;font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pathin{flex:1;min-width:200px;height:30px;font-family:var(--mono);font-size:12px}
+.mini{font-size:10.5px;font-family:var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px;background:var(--panel2);white-space:nowrap}
+.mini.dirty{color:var(--warn);border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10)}
+.ed-wrap{flex:1;display:flex;min-height:0;position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 52%,transparent),color-mix(in srgb,var(--panel) 38%,transparent))}
+#gutter{width:54px;flex:none;margin:0;padding:12px 9px;text-align:right;color:var(--dim);font-family:var(--mono);font-size:var(--code-fs);line-height:1.62;overflow:hidden;user-select:none;background:color-mix(in srgb,var(--panel) 60%,transparent);border-right:1px solid var(--line)}
+#code{flex:1;border:none;border-radius:0;background:transparent;resize:none;padding:12px 14px;font-family:var(--mono);font-size:var(--code-fs);line-height:1.62;tab-size:2;outline:none;white-space:pre;overflow:auto;color:var(--txt)}
+#code:focus{box-shadow:none}
+.preview{position:absolute;inset:0;overflow:auto;padding:20px 26px 48px;background:var(--panel);display:none;line-height:1.78;font-size:13.5px;z-index:3}
+.preview.on{display:block}
+.preview h1,.preview h2,.preview h3,.preview h4{margin:1.1em 0 .5em;line-height:1.35;border-bottom:1px solid var(--line);padding-bottom:.3em}
+.preview h1{font-size:1.6em}.preview h2{font-size:1.35em}.preview h3{font-size:1.15em}
+.preview h4{font-size:1em;border:none}
+.preview p{margin:.65em 0}
+.preview ul,.preview ol{padding-left:1.5em;margin:.6em 0}
+.preview li{margin:.25em 0}
+.preview blockquote{border-left:3px solid var(--accent);margin:.8em 0;padding:.2em 0 .2em 1em;color:var(--muted);background:var(--panel2);border-radius:0 8px 8px 0}
+.preview pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;line-height:1.6}
+.preview pre code{background:none;border:none;padding:0}
+.preview hr{border:none;border-top:1px solid var(--line);margin:1.4em 0}
+.preview img{max-width:100%;border-radius:8px}
+.preview table{border-collapse:collapse;margin:.8em 0;font-size:.95em}
+.preview th,.preview td{border:1px solid var(--line);padding:6px 10px}
+.preview th{background:var(--panel2)}
+.commitbar{display:flex;align-items:center;gap:9px;padding:9px 12px;border-top:1px solid var(--line);flex-wrap:wrap;background:color-mix(in srgb,var(--panel) 65%,transparent)}
+.commitbar input{flex:1;min-width:180px;height:32px}
+.msgbox{flex:1;display:flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:0 10px;min-width:180px;height:32px}
+.msgbox svg{color:var(--dim)}
+.msgbox input{border:none;background:transparent;padding:0;height:100%;flex:1;min-width:0}
+.msgbox input:focus{box-shadow:none}
+.stats{font-size:10.5px;color:var(--dim);font-family:var(--mono);white-space:nowrap;display:flex;gap:9px}
+
+/* 列表 */
+.list{flex:1;overflow:auto;padding:12px 14px 28px}
+.pane .tt{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.pane .tt .spacer{flex:1}
+.timeline{position:relative;padding-left:26px;max-width:1020px}
+.timeline::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:1px;background:var(--line2)}
+.cmit{position:relative;border:1px solid var(--line);border-radius:11px;padding:11px 13px;margin-bottom:9px;background:color-mix(in srgb,var(--panel) 82%,transparent);transition:border-color .16s,transform .12s}
+.cmit:hover{border-color:var(--line2);transform:translateX(2px)}
+.cmit::before{content:"";position:absolute;left:-21px;top:18px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--bg) 70%,transparent)}
+.cmit .l1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cmit .msg{font-weight:600;word-break:break-word;flex:1;min-width:120px}
+.cmit .l2{display:flex;align-items:center;gap:8px;margin-top:7px;color:var(--muted);font-size:11.5px;flex-wrap:wrap}
+.cmit .sha{font-family:var(--mono);font-size:10.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.cmit .files{margin-top:2px}
+.lnk{font-size:11.5px;cursor:pointer;color:var(--accent);display:inline-flex;align-items:center;gap:4px;background:none;border:none;padding:0}
+.lnk:hover{text-decoration:underline}
+.patch{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:9px;overflow:auto;max-height:340px;font-size:11.8px;line-height:1.58;font-family:var(--mono);white-space:pre;color:var(--muted)}
+.patch .add{color:#3fb950}
+.patch .del{color:#f85149}
+.filechg{display:flex;align-items:center;gap:8px;margin-top:9px;font-family:var(--mono);font-size:11.5px;flex-wrap:wrap}
+.filechg .plus{color:var(--accent2)}.filechg .minus{color:var(--danger)}
+.iss{max-width:1020px;display:flex;gap:11px;border:1px solid var(--line);border-radius:11px;padding:11px 13px;margin-bottom:9px;background:color-mix(in srgb,var(--panel) 82%,transparent)}
+.iss:hover{border-color:var(--line2)}
+.iss .body{flex:1;min-width:0}
+.iss .t{font-weight:600;word-break:break-word}
+.iss .m{color:var(--muted);font-size:11.5px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lbl{font-size:10.5px;border-radius:999px;padding:1px 8px;border:1px solid;line-height:1.7}
+.blank{color:var(--muted);text-align:center;padding:70px 24px;line-height:1.9}
+.blank svg{width:34px;height:34px;color:var(--dim);margin-bottom:10px}
+.blank b{display:block;color:var(--txt);font-size:14.5px;margin-bottom:5px;font-weight:600}
+.blank .sm{font-size:12px;color:var(--dim)}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(4,8,14,.62);backdrop-filter:blur(4px);display:none;place-items:center;z-index:60;padding:20px}
+.mask.on{display:grid;animation:fade .16s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{width:min(580px,100%);max-height:82vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:var(--sh);animation:pop .18s ease}
+@keyframes pop{from{transform:translateY(8px) scale(.985);opacity:0}to{transform:none;opacity:1}}
+.modal .mh{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line);font-weight:600}
+.modal .mh .spacer{flex:1}
+.modal .mb{overflow:auto;padding:8px}
+.modal .mf{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--dim)}
+.repo-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.repo-row:hover{background:var(--panel2)}
+.repo-row .rc{flex:1;min-width:0}
+.repo-row .n{font-weight:600;font-size:13px;display:flex;align-items:center;gap:7px}
+.repo-row .d{color:var(--muted);font-size:11.5px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.repo-row .st{font-size:10.5px;color:var(--dim);font-family:var(--mono);text-align:right;flex:none}
+.doc{line-height:1.9;font-size:13px}
+.doc h4{margin:16px 0 6px;font-size:13px;color:var(--txt);display:flex;align-items:center;gap:7px}
+.doc h4 .num{width:19px;height:19px;border-radius:6px;background:var(--panel3);display:grid;place-items:center;font-size:10.5px;color:var(--accent);font-weight:700;flex:none}
+.doc p{margin:6px 0;color:var(--muted)}
+.doc .warn{border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:10px;padding:10px 12px;margin-top:10px;color:var(--txt)}
+
+/* Toast */
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:9px;z-index:90;max-width:min(380px,86vw)}
+.toast{display:flex;gap:9px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 13px;font-size:12.5px;box-shadow:var(--sh);animation:tin .2s cubic-bezier(.2,.8,.3,1);line-height:1.5}
+.toast .ti{width:18px;height:18px;flex:none;margin-top:1px}
+.toast.ok{border-left:3px solid var(--accent2)}
+.toast.err{border-left:3px solid var(--danger)}
+.toast.info{border-left:3px solid var(--accent)}
+.toast.ok .ti{color:var(--accent2)} .toast.err .ti{color:var(--danger)} .toast.info .ti{color:var(--accent)}
+@keyframes tin{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.toast.out{opacity:0;transform:translateY(8px);transition:.25s}
+
+/* 响应式 */
+@media(max-width:980px){
+  body{overflow:auto}
+  .setup{grid-template-columns:1fr 1fr;max-height:none}
+  body.connected .setup{max-height:0}
+  main{grid-template-columns:1fr;flex:none}
+  aside{border-right:none;border-bottom:1px solid var(--line);max-height:44vh}
+  .splitter{display:none}
+  section.work{min-height:74vh}
+  .crumbbar{display:none}
+  .stats{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= 图标符号 ================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3z"/><path d="M3 10h18l-2.2 8.2a2 2 0 0 1-1.9 1.4H5.4a2 2 0 0 1-1.9-1.4z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.6 6"/><path d="M20 5v6h-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="9" r="2.2"/><path d="M7 8.2v7.6M17 11.2c0 3-4 3-6.5 4.6"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="M2 12h6.6M15.4 12H22"/></symbol>
+  <symbol id="i-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M17 3l3 3M14 6l3 3"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.2 1-1.2 1.9M12 17h.01"/></symbol>
+  <symbol id="i-repo" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 0-2 2z"/><path d="M4 19h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-md" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 15v-6l2.5 3 2.5-3v6M16 9v4M16 13l2 2M16 13l-2 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.5 6.6 20.3l1.1-6.1L3.2 9.9l6.1-.8z"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-empty" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 13h6"/></symbol>
+</defs></svg>
+
+<!-- ================= 顶栏 ================= -->
+<header class="topbar">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.8c0-1 .1-1.4-.5-2 2.8-.3 4.5-1.4 4.5-5a4 4 0 0 0-1.1-2.8 3.7 3.7 0 0 0-.1-2.8s-1.2-.4-3.9 1.5a9 9 0 0 0-5 0C6.2 4.6 5 5 5 5a3.7 3.7 0 0 0-.1 2.8A4 4 0 0 0 3.8 10.6c0 3.6 1.7 4.7 4.5 5-.6.6-.6 1.2-.5 2V20"/></svg></span>
+    <span class="ttl"><span>GitHub 仓库编辑器</span><span class="sub">Token 直连 · 纯前端 · 无需后端</span></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="crumbbar" id="crumbbar" style="display:none">
+    <svg class="i" style="color:var(--muted)"><use href="#i-repo"/></svg>
+    <b id="cbRepo">—</b>
+    <span class="br"><svg class="i" style="width:13px;height:13px"><use href="#i-branch"/></svg><span id="cbBranch">—</span></span>
+  </div>
+  <span class="status" id="statusPill"><i class="dot" id="statusDot"></i><span id="statusTxt">未连接</span></span>
+  <button class="ghost icon" id="btnSetup" title="连接设置"><svg class="i"><use href="#i-key"/></svg></button>
+  <button class="ghost icon" id="btnRepos" title="选择仓库"><svg class="i"><use href="#i-repo"/></svg></button>
+  <button class="ghost icon" id="btnTheme" title="切换主题"><svg class="i" id="themeIcon"><use href="#i-moon"/></svg></button>
+  <button class="ghost icon" id="btnHelp" title="使用说明"><svg class="i"><use href="#i-help"/></svg></button>
+</header>
+
+<!-- ================= 连接条 ================= -->
+<div class="setup" id="setup">
+  <div class="fld" style="grid-column:span 1">
+    <label for="token">Personal Access Token</label>
+    <div class="wrap">
+      <input type="password" id="token" placeholder="ghp_… 或 github_pat_…" autocomplete="off" spellcheck="false">
+      <button class="icon ghost" id="btnEye" title="显示 / 隐藏"><svg class="i"><use href="#i-eye"/></svg></button>
+    </div>
+  </div>
+  <div class="fld"><label for="owner">Owner</label><input type="text" id="owner" placeholder="octocat" spellcheck="false"></div>
+  <div class="fld"><label for="repo">Repo</label><input type="text" id="repo" placeholder="hello-world" spellcheck="false"></div>
+  <div class="fld"><label for="branchSel">Branch</label><select id="branchSel"><option value="">—</option></select></div>
+  <div class="actions">
+    <button class="primary" id="btnConnect"><svg class="i"><use href="#i-branch"/></svg>连接</button>
+  </div>
+  <div class="actions"><label class="chk"><input type="checkbox" id="remember">记住 Token</label></div>
+  <div class="scope" id="scopeRow"><span class="chip" style="border-style:dashed"><svg class="i" style="width:12px;height:12px"><use href="#i-lock"/></svg>Token 只存本机，仅向 api.github.com 发请求</span></div>
+</div>
+
+<!-- ================= 主区 ================= -->
+<main>
+  <aside id="aside">
+    <div class="repocard" id="repocard">
+      <div class="name"><svg class="i" style="color:var(--accent)"><use href="#i-repo"/></svg><span id="rcName">未连接仓库</span></div>
+      <div class="meta" id="rcMeta"><span class="tagchip">等待连接</span></div>
+      <div class="desc" id="rcDesc">填写 Token 与 Owner / Repo 后点「连接」，或点右上角仓库图标从列表挑选。</div>
+    </div>
+    <div class="side-head">
+      <div class="search"><svg class="i" style="width:14px;height:14px"><use href="#i-search"/></svg><input id="filter" placeholder="筛选文件…  ( Ctrl+K )" spellcheck="false"></div>
+      <button class="ghost icon" id="btnRefresh" title="刷新文件树"><svg class="i"><use href="#i-refresh"/></svg></button>
+      <button class="ghost icon" id="btnNew" title="新建文件"><svg class="i"><use href="#i-plus"/></svg></button>
+    </div>
+    <div class="tree" id="tree"><div class="empty">连接仓库后显示文件树</div></div>
+    <div class="side-foot">
+      <span><kbd>Ctrl</kbd>+<kbd>S</kbd> 提交</span>
+      <span><kbd>Ctrl</kbd>+<kbd>K</kbd> 搜索</span>
+      <span><kbd>Tab</kbd> 缩进</span>
+    </div>
+    <div class="splitter" id="splitter"></div>
+  </aside>
+
+  <section class="work">
+    <div class="tabs">
+      <div class="seg">
+        <button class="tab on" data-pane="edit"><svg class="i" style="width:14px;height:14px"><use href="#i-code"/></svg>编辑</button>
+        <button class="tab" data-pane="commits"><svg class="i" style="width:14px;height:14px"><use href="#i-commit"/></svg>提交记录</button>
+        <button class="tab" data-pane="issues"><svg class="i" style="width:14px;height:14px"><use href="#i-issue"/></svg>Issues <span class="cnt" id="issueCount" style="display:none">0</span></button>
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <span class="mini" id="headBranch">—</span>
+    </div>
+
+    <!-- ===== 视图：编辑 ===== -->
+    <div class="pane on" id="pane-edit">
+      <div class="ed-head">
+        <svg class="i" style="color:var(--dim)"><use href="#i-file"/></svg>
+        <input class="pathin" id="path" placeholder="path/to/file.md （新建时直接填完整路径）" spellcheck="false">
+        <button class="ghost icon" id="btnMd" title="Markdown 预览" style="display:none"><svg class="i"><use href="#i-md"/></svg></button>
+        <button class="ghost" id="btnFsDown" title="缩小字号" style="padding:4px 8px;font-family:var(--mono);font-size:11px">A−</button>
+        <button class="ghost" id="btnFsUp" title="放大字号" style="padding:4px 8px;font-family:var(--mono);font-size:11px">A＋</button>
+        <span class="mini" id="bSha" style="display:none">—</span>
+      </div>
+      <div class="ed-wrap">
+        <pre id="gutter">1</pre>
+        <textarea id="code" spellcheck="false" placeholder="从左侧选择文件，或点「＋」新建文件…"></textarea>
+        <div class="preview" id="preview"></div>
+      </div>
+      <div class="commitbar">
+        <div class="msgbox"><svg class="i" style="width:14px;height:14px"><use href="#i-commit"/></svg><input id="msg" placeholder="提交说明，如：update readme"></div>
+        <span class="stats" id="stats">—</span>
+        <button class="ghost icon" id="btnCopy" title="复制文件内容"><svg class="i"><use href="#i-copy"/></svg></button>
+        <button class="danger" id="btnDelete"><svg class="i"><use href="#i-trash"/></svg>删除</button>
+        <button class="primary" id="btnSave"><svg class="i"><use href="#i-save"/></svg>保存并提交</button>
+      </div>
+    </div>
+
+    <!-- ===== 视图：提交记录 ===== -->
+    <div class="pane" id="pane-commits">
+      <div class="tt"><svg class="i" style="width:14px;height:14px"><use href="#i-commit"/></svg><span>当前分支最近 30 次提交，点「改动」查看 diff</span><div class="spacer"></div><button class="ghost icon" id="btnLoadCommits" title="刷新"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+      <div class="list" id="commitList"></div>
+    </div>
+
+    <!-- ===== 视图：Issues ===== -->
+    <div class="pane" id="pane-issues">
+      <div class="tt"><svg class="i" style="width:14px;height:14px"><use href="#i-issue"/></svg><span>只读展示打开的 Issue（不含 Pull Request）</span><div class="spacer"></div><button class="ghost icon" id="btnLoadIssues" title="刷新"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+      <div class="list" id="issueList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= 仓库选择 ================= -->
+<div class="mask" id="repoMask">
+  <div class="modal">
+    <div class="mh"><svg class="i" style="color:var(--accent)"><use href="#i-repo"/></svg>选择仓库<div class="spacer"></div>
+      <input id="repoFilter" placeholder="筛选…" style="height:28px;width:150px"><button class="ghost icon" id="repoClose"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="mb" id="repoList"></div>
+    <div class="mf"><svg class="i" style="width:13px;height:13px"><use href="#i-info"/></svg>列出 Token 有权限访问、最近更新的 100 个仓库</div>
+  </div>
+</div>
+
+<!-- ================= 说明 ================= -->
+<div class="mask" id="helpMask">
+  <div class="modal">
+    <div class="mh"><svg class="i" style="color:var(--accent)"><use href="#i-help"/></svg>使用说明<div class="spacer"></div><button class="ghost icon" id="helpClose"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="mb doc" style="padding:16px 18px">
+      <h4><span class="num">1</span>生成 Token</h4>
+      <p>GitHub → Settings → Developer settings → Personal access tokens。细粒度 token 需勾选目标仓库的 <code>Contents: Read and write</code>；要读提交与 Issue 再加 <code>Metadata: Read</code>。</p>
+      <h4><span class="num">2</span>连接</h4>
+      <p>粘贴 Token，填 Owner / Repo（也可直接粘贴仓库网址自动解析），点「连接」。分支会自动列出，可随时切换。</p>
+      <h4><span class="num">3</span>读写</h4>
+      <p>左侧点文件即读取；改完填提交说明点「保存并提交」，等价于在网页上新建一次 commit。改路径会写到新路径（原文件保留）；「删除」会生成一次删除提交，可从历史上找回。</p>
+      <h4><span class="num">4</span>快捷键</h4>
+      <p><code>Ctrl/⌘ + S</code> 保存并提交 · <code>Ctrl + K</code> 聚焦文件搜索 · <code>Tab</code> 插入两个空格 · 侧栏右边缘可拖拽调宽。</p>
+      <div class="warn"><b>安全提示</b><br>Token 仅存在于页面内存，直接请求 <code>api.github.com</code>，不经过任何第三方服务器；勾选「记住 Token」才会写入本机 localStorage，共用电脑请勿勾选。用完可在 GitHub 撤销。</div>
+      <h4><span class="num">5</span>限制</h4>
+      <p>单文件经 Contents API 读写，超过 1 MB 自动改用 Blobs API 读取；二进制文件识别为只读。带 token 的请求限流 5000 次/小时。</p>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* ================= 常量与状态 ================= */
+const API = 'https://api.github.com';
+const LS_KEY = 'ghrepo.editor.v2';
+
+const S = {
+  token:'', owner:'', repo:'', branch:'', branches:[], repoMeta:null,
+  path:'', origPath:'', sha:'', text:'', origText:'', binary:false,
+  remember:false, dirty:false, mdPreview:false, lastHeaders:null,
+  commitsLoaded:false, issuesLoaded:false
+};
+
+const $ = s => document.querySelector(s);
+const EXT_COLOR = {
+  md:'#6ea8fe', markdown:'#6ea8fe', txt:'#94a3b8', rst:'#94a3b8',
+  js:'#e3b341', mjs:'#e3b341', cjs:'#e3b341', jsx:'#61dafb',
+  ts:'#4f9cf0', tsx:'#4f9cf0', json:'#cbcb41', jsonc:'#cbcb41',
+  html:'#e07b53', htm:'#e07b53', css:'#58a6ff', scss:'#d977b0', sass:'#d977b0', less:'#58a6ff',
+  py:'#4b8bbe', go:'#4dd0e1', rs:'#dea584', java:'#d97757', kt:'#a97bff',
+  c:'#8b98a5', h:'#8b98a5', cpp:'#f06292', hpp:'#f06292', cs:'#8f7bd8',
+  php:'#8b9dc3', rb:'#f06292', swift:'#f0a06a', sh:'#89e051', zsh:'#89e051', bash:'#89e051',
+  yml:'#e05d5d', yaml:'#e05d5d', toml:'#c98a5a', ini:'#94a3b8', env:'#94a3b8',
+  png:'#b48ef0', jpg:'#b48ef0', jpeg:'#b48ef0', gif:'#b48ef0', webp:'#b48ef0', svg:'#f5b942', ico:'#b48ef0',
+  lock:'#7b8b9c', gitignore:'#7b8b9c', dockerfile:'#58a6ff', makefile:'#c98a5a'
+};
+const BIN_EXT = /\.(png|jpe?g|gif|webp|ico|bmp|tiff?|pdf|zip|gz|tgz|rar|7z|jar|exe|dll|so|dylib|woff2?|ttf|otf|eot|mp3|wav|ogg|flac|mp4|mov|avi|mkv|webm|psd|ai|sketch|class|pyc)$/i;
+
+/* ================= 基础工具 ================= */
+function toast(msg, kind){
+  const ic = kind === 'err' ? '#i-alert' : kind === 'ok' ? '#i-check' : '#i-info';
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || 'info');
+  el.innerHTML = '<svg class="ti"><use href="' + ic + '"/></svg><div>' + esc(msg) + '</div>';
+  $('#toasts').appendChild(el);
+  setTimeout(()=>{ el.classList.add('out'); }, 2800);
+  setTimeout(()=>el.remove(), 3150);
+}
+function setStatus(txt, kind){
+  $('#statusTxt').textContent = txt;
+  $('#statusDot').className = 'dot' + (kind === 'on' ? ' on' : kind === 'err' ? ' err' : '');
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtSize(n){
+  if(n == null) return '—';
+  if(n < 1024) return n + ' B';
+  if(n < 1048576) return (n/1024).toFixed(1) + ' KB';
+  return (n/1048576).toFixed(2) + ' MB';
+}
+function relTime(str){
+  const t = new Date(str).getTime();
+  if(!t) return '';
+  const d = Date.now() - t;
+  if(d < 60000) return '刚刚';
+  if(d < 3600000) return Math.floor(d/60000) + ' 分钟前';
+  if(d < 86400000) return Math.floor(d/3600000) + ' 小时前';
+  if(d < 2592000000) return Math.floor(d/86400000) + ' 天前';
+  return new Date(t).toLocaleDateString('zh-CN');
+}
+function initial(name){ return (name || '?').slice(0,1).toUpperCase(); }
+function avatarHtml(login, cls){
+  const s = login || '?';
+  let h = 0;
+  for(let i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i)) % 360;
+  return '<span class="avatar ' + (cls||'') + '" style="background:linear-gradient(140deg,hsl(' + h + ',62%,58%),hsl(' + ((h+48)%360) + ',58%,48%))">' + esc(initial(s)) + '</span>';
+}
+function extOf(name){
+  const base = name.split('/').pop();
+  if(/^dockerfile$/i.test(base)) return 'dockerfile';
+  if(/^makefile$/i.test(base)) return 'makefile';
+  if(/^\.?gitignore$/i.test(base)) return 'gitignore';
+  const m = base.match(/\.([A-Za-z0-9]+)$/);
+  return m ? m[1].toLowerCase() : '';
+}
+function fileIcon(path, isFolder, open){
+  if(isFolder){
+    return '<svg class="fic folder-ic"><use href="' + (open ? '#i-folder-open' : '#i-folder') + '"/></svg>';
+  }
+  const c = EXT_COLOR[extOf(path)] || '#8b9bad';
+  return '<svg class="fic" style="color:' + c + '"><use href="#i-file"/></svg>';
+}
+function b64encode(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; const CH = 0x8000;
+  for(let i=0;i<bytes.length;i+=CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+CH));
+  return btoa(bin);
+}
+function b64decode(b64){
+  const bin = atob((b64||'').replace(/\s/g,''));
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+function copyText(t){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>toast('已复制','ok'), ()=>toast('复制失败','err'));
+  }else{
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta);
+    ta.select(); try{ document.execCommand('copy'); toast('已复制','ok'); }catch(e){ toast('复制失败','err'); }
+    ta.remove();
+  }
+}
+
+/* ================= GitHub API ================= */
+async function api(path, opts){
+  opts = opts || {};
+  const headers = {
+    'Authorization': 'Bearer ' + S.token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if(opts.body) headers['Content-Type'] = 'application/json';
+  let res;
+  try{
+    res = await fetch(API + path, {method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined});
+  }catch(e){ throw new Error('网络请求失败，请检查网络或代理'); }
+  S.lastHeaders = res.headers;
+  if(res.status === 204) return null;
+  let txt = '';
+  try{ txt = await res.text(); }catch(e){}
+  let data = null;
+  try{ data = txt ? JSON.parse(txt) : null; }catch(e){}
+  if(!res.ok){
+    let m = (data && data.message) || ('HTTP ' + res.status);
+    if(res.status === 401) m = 'Token 无效或已过期（401）';
+    if(res.status === 403 && /rate limit/i.test(m)) m = '触发 GitHub 限流，请稍后再试';
+    if(res.status === 404) m = '资源不存在或无权限（404）';
+    if(res.status === 409) m = '冲突（409）：文件 SHA 不匹配，可能已被修改，请刷新后重试';
+    if(res.status === 422) m = '请求被拒绝（422）：' + m;
+    throw new Error(m);
+  }
+  return data;
+}
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+
+/* ================= 偏好 ================= */
+function loadPrefs(){
+  let p = {};
+  try{ p = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); }catch(e){}
+  if(p.theme === 'light') document.documentElement.classList.add('light');
+  if(p.fs) document.documentElement.style.setProperty('--code-fs', p.fs + 'px');
+  if(p.side) document.documentElement.style.setProperty('--side', p.side + 'px');
+  S.remember = !!p.remember;
+  $('#remember').checked = S.remember;
+  if(S.remember && p.token){ S.token = p.token; $('#token').value = p.token; }
+  if(p.owner) $('#owner').value = p.owner;
+  if(p.repo) $('#repo').value = p.repo;
+  if(p.branch) S.branch = p.branch;
+  syncThemeIcon();
+}
+function savePrefs(){
+  const fs = (getComputedStyle(document.documentElement).getPropertyValue('--code-fs') || '12.7px').trim();
+  const side = (getComputedStyle(document.documentElement).getPropertyValue('--side') || '326px').trim();
+  const data = {
+    token: S.remember ? S.token : '', owner: S.owner, repo: S.repo, branch: S.branch,
+    remember: S.remember,
+    theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+    fs: parseFloat(fs), side: parseFloat(side)
+  };
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(data)); }catch(e){}
+}
+function syncThemeIcon(){
+  const light = document.documentElement.classList.contains('light');
+  $('#themeIcon').innerHTML = '<use href="' + (light ? '#i-sun' : '#i-moon') + '"/>';
+}
+
+/* ================= 连接 ================= */
+async function connect(){
+  S.token = $('#token').value.trim();
+  S.owner = $('#owner').value.trim();
+  S.repo = $('#repo').value.trim().replace(/\.git$/, '');
+  if(!S.token){ toast('请先填写 Token','err'); $('#token').focus(); return; }
+  if(!S.owner || !S.repo){ toast('请填写 Owner 与 Repo','err'); return; }
+
+  setStatus('连接中…','');
+  const btn = $('#btnConnect');
+  btn.disabled = true;
+  try{
+    const me = await api('/user');
+    const scopes = (S.lastHeaders.get('x-oauth-scopes') || '').trim();
+    const repo = await api('/repos/' + S.owner + '/' + S.repo);
+    S.repoMeta = repo;
+    if(!S.branch) S.branch = repo.default_branch;
+
+    try{ await loadBranches(); }catch(e){ toast('分支列表读取失败：' + e.message, 'err'); }
+
+    document.body.classList.add('connected');
+    setStatus('@' + me.login, 'on');
+    $('#crumbbar').style.display = 'flex';
+    $('#cbRepo').textContent = repo.full_name;
+    $('#cbBranch').textContent = S.branch;
+    $('#headBranch').textContent = S.branch;
+    renderRepoCard(repo, me, scopes);
+    savePrefs();
+    await loadTree();
+    toast('已连接 ' + repo.full_name + (repo.private ? '（私有）' : ''), 'ok');
+  }catch(e){
+    setStatus('连接失败','err');
+    toast(e.message, 'err');
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+function renderRepoCard(repo, me, scopes){
+  $('#rcName').innerHTML = '<span class="r">' + esc(repo.owner.login) + ' /</span> ' + esc(repo.name);
+  const bits = [];
+  bits.push('<span class="tagchip ' + (repo.private ? 'priv' : 'pub') + '"><svg class="i" style="width:10px;height:10px"><use href="' + (repo.private ? '#i-lock' : '#i-globe') + '"/></svg>' + (repo.private ? '私有' : '公开') + '</span>');
+  bits.push('<span class="tagchip">' + (S.branches.length || 1) + ' 分支</span>');
+  if(repo.language) bits.push('<span class="tagchip">' + esc(repo.language) + '</span>');
+  if(repo.stargazers_count) bits.push('<span class="tagchip"><svg class="i" style="width:10px;height:10px"><use href="#i-star"/></svg>' + repo.stargazers_count + '</span>');
+  if(repo.updated_at) bits.push('<span class="tagchip">更新 ' + relTime(repo.updated_at) + '</span>');
+  $('#rcMeta').innerHTML = bits.join('');
+  $('#rcDesc').textContent = repo.description || '（该仓库没有描述）';
+  $('#scopeRow').innerHTML =
+    '<span class="chip" style="border-style:solid">' + avatarHtml(me.login,'sm') + ' @' + esc(me.login) + '</span>' +
+    (scopes ? scopes.split(',').map(s=>'<span class="chip">'+esc(s.trim())+'</span>').join('') : '<span class="chip"><svg class="i" style="width:11px;height:11px"><use href="#i-key"/></svg>细粒度 Token</span>') +
+    '<span class="chip" style="border-style:dashed">Token 仅存本机</span>';
+}
+
+async function loadBranches(){
+  const list = await api('/repos/' + S.owner + '/' + S.repo + '/branches?per_page=100');
+  S.branches = list.map(b=>b.name);
+  if(!S.branches.includes(S.branch)) S.branch = S.branches[0] || S.branch;
+  $('#branchSel').innerHTML = S.branches.map(b=>'<option value="' + esc(b) + '">' + esc(b) + '</option>').join('');
+  $('#branchSel').value = S.branch;
+  $('#headBranch').textContent = S.branch;
+}
+
+/* ================= 文件树 ================= */
+async function loadTree(){
+  const tree = $('#tree');
+  tree.innerHTML = '<div class="skel" style="width:60%"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:46%"></div><div class="skel" style="width:68%"></div><div class="skel" style="width:52%"></div>';
+  try{
+    const data = await api('/repos/' + S.owner + '/' + S.repo + '/git/trees/' + encodeURIComponent(S.branch) + '?recursive=1');
+    const blobs = (data.tree || []).filter(x=>x.type === 'blob');
+    S.tree = blobs;
+    renderTree(blobs);
+    $('#headBranch').textContent = blobs.length + ' 文件 · ' + S.branch;
+  }catch(e){
+    tree.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  }
+}
+
+function buildTree(blobs){
+  const root = {dirs:new Map(), files:[]};
+  blobs.forEach(it=>{
+    const parts = it.path.split('/');
+    let node = root;
+    for(let i=0;i<parts.length-1;i++){
+      if(!node.dirs.has(parts[i])) node.dirs.set(parts[i], {dirs:new Map(), files:[]});
+      node = node.dirs.get(parts[i]);
+    }
+    node.files.push({name: parts[parts.length-1], path: it.path, size: it.size});
+  });
+  return root;
+}
+function countFiles(node){
+  let n = node.files.length;
+  node.dirs.forEach(d=>{ n += countFiles(d); });
+  return n;
+}
+
+function renderTree(blobs){
+  const tree = $('#tree');
+  if(!blobs.length){ tree.innerHTML = '<div class="empty">仓库或该分支没有文件</div>'; return; }
+  tree.innerHTML = '';
+  tree.appendChild(renderNode(buildTree(blobs), 0));
+  applyFilter($('#filter').value);
+}
+
+function renderNode(node, depth){
+  const frag = document.createDocumentFragment();
+  [...node.dirs.keys()].sort((a,b)=>a.localeCompare(b)).forEach(name=>{
+    const d = document.createElement('details');
+    if(depth < 1) d.open = true;
+    const child = node.dirs.get(name);
+    const sm = document.createElement('summary');
+    sm.innerHTML = '<svg class="i chev"><use href="#i-chev"/></svg>' + fileIcon(name, true, d.open) +
+      '<span class="nm">' + esc(name) + '</span><span class="cnt">' + countFiles(child) + '</span>';
+    d.appendChild(sm);
+    d.addEventListener('toggle', ()=>{
+      sm.querySelectorAll('use').forEach(u=>{
+        if((u.getAttribute('href')||'').indexOf('folder') >= 0) u.setAttribute('href', d.open ? '#i-folder-open' : '#i-folder');
+      });
+    });
+    const box = document.createElement('div');
+    box.appendChild(renderNode(child, depth + 1));
+    d.appendChild(box);
+    frag.appendChild(d);
+  });
+  node.files.sort((a,b)=>a.name.localeCompare(b.name)).forEach(f=>{
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.path = f.path.toLowerCase();
+    row.title = f.path;
+    row.innerHTML = fileIcon(f.path, false) + '<span class="nm">' + esc(f.name) + '</span><span class="sz">' + fmtSize(f.size) + '</span>';
+    row.onclick = ()=> openFile(f.path);
+    frag.appendChild(row);
+  });
+  return frag;
+}
+
+function applyFilter(q){
+  q = (q || '').trim().toLowerCase();
+  document.querySelectorAll('.tree .row').forEach(r=>{
+    r.style.display = (!q || r.dataset.path.includes(q)) ? '' : 'none';
+  });
+  document.querySelectorAll('.tree details').forEach(d=>{
+    if(!q){ d.style.display = ''; return; }
+    const has = [...d.querySelectorAll('.row')].some(r=>r.style.display !== 'none');
+    d.style.display = has ? '' : 'none';
+    if(has) d.open = true;
+  });
+}
+
+function markActive(path){
+  document.querySelectorAll('.tree .row').forEach(r=>{
+    const on = r.title === path;
+    r.classList.toggle('active', on);
+    if(on && r.scrollIntoView) r.scrollIntoView({block:'nearest'});
+  });
+}
+
+/* ================= 编辑器 ================= */
+function updateGutter(){
+  const n = ($('#code').value.match(/\n/g) || []).length + 1;
+  let s = '';
+  for(let i=1;i<=n;i++) s += i + '\n';
+  $('#gutter').textContent = s;
+}
+function updateStats(){
+  const v = $('#code').value;
+  const lines = v ? v.split('\n').length : 0;
+  const eol = v.indexOf('\r\n') >= 0 ? 'CRLF' : 'LF';
+  $('#stats').innerHTML = '<span>' + lines + ' 行</span><span>' + v.length + ' 字符</span><span>' + eol + '</span><span>UTF-8</span>';
+}
+function setDirty(v){
+  S.dirty = v;
+  document.title = (v ? '● ' : '') + ($('#path').value || '未命名') + ' · GitHub 仓库编辑器';
+  const b = $('#saveDot');
+  if(b) b.style.display = v ? '' : 'none';
+  const btn = $('#btnSave');
+  btn.style.boxShadow = v ? '0 6px 22px rgba(47,111,224,.55)' : '';
+}
+function guardDirty(){
+  if(!S.dirty) return true;
+  return confirm('当前文件有未保存改动，确定放弃？');
+}
+function renderCrumb(path){
+  const el = $('#path');
+  if(el){ el.title = path || ''; }
+}
+
+async function openFile(path){
+  if(!guardDirty()) return;
+  try{
+    const data = await api('/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path) + '?ref=' + encodeURIComponent(S.branch));
+    if(Array.isArray(data)){ toast('这是一个目录','err'); return; }
+    let text = '';
+    if(data.size > 0 && (!data.content || data.encoding !== 'base64')){
+      const blob = await api('/repos/' + S.owner + '/' + S.repo + '/git/blobs/' + data.sha);
+      text = blob.content ? b64decode(blob.content) : '';
+    }else{
+      text = b64decode(data.content || '');
+    }
+    const binary = BIN_EXT.test(path) || text.indexOf('\u0000') >= 0;
+    S.binary = binary;
+    S.path = S.origPath = path;
+    S.sha = data.sha;
+    S.text = S.origText = binary ? '' : text;
+
+    $('#path').value = path;
+    $('#bSha').style.display = 'inline-flex';
+    $('#bSha').textContent = 'sha ' + data.sha.slice(0,7);
+    $('#code').value = binary ? '⛔ 二进制文件（' + fmtSize(data.size) + '），不支持在线编辑。' : text;
+    $('#code').disabled = binary;
+    $('#btnSave').disabled = binary;
+    $('#btnDelete').disabled = false;
+    $('#btnMd').style.display = /\.(md|markdown)$/i.test(path) ? 'inline-flex' : 'none';
+    if(!/\.(md|markdown)$/i.test(path)) togglePreview(false);
+    if(!binary) $('#msg').value = 'Update ' + path;
+    renderCrumb(path);
+    updateGutter(); updateStats(); setDirty(false);
+    markActive(path);
+    $('#code').scrollTop = 0; $('#gutter').scrollTop = 0;
+  }catch(e){
+    toast(e.message, 'err');
+  }
+}
+
+async function saveFile(){
+  const path = $('#path').value.trim().replace(/^\/+/, '');
+  if(!path){ toast('请填写文件路径','err'); $('#path').focus && $('#path').focus(); return; }
+  if(S.binary){ toast('二进制文件不可在线编辑','err'); return; }
+  const text = $('#code').value;
+  const msg = ($('#msg').value || '').trim() || ('Update ' + path);
+  const body = {message: msg, content: b64encode(text), branch: S.branch};
+  if(S.sha && path === S.origPath) body.sha = S.sha;
+
+  const btn = $('#btnSave');
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '提交中…';
+  try{
+    const res = await api('/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path), {method:'PUT', body});
+    S.sha = res.content ? res.content.sha : S.sha;
+    S.path = S.origPath = path;
+    S.text = S.origText = text;
+    $('#bSha').style.display = 'inline-flex';
+    $('#bSha').textContent = 'sha ' + (S.sha || '').slice(0,7);
+    setDirty(false);
+    renderCrumb(path);
+    const isMd = /\.(md|markdown)$/i.test(path);
+    $('#btnMd').style.display = isMd ? 'inline-flex' : 'none';
+    if(!isMd) togglePreview(false);
+    toast('已提交 ' + (res.commit ? res.commit.sha.slice(0,7) : path), 'ok');
+    await loadTree();
+    markActive(path);
+    S.commitsLoaded = false;
+  }catch(e){
+    toast(e.message, 'err');
+  }finally{
+    btn.disabled = false; btn.innerHTML = old;
+  }
+}
+
+async function deleteFile(){
+  const path = S.origPath || $('#path').value.trim();
+  if(!path || !S.sha){ toast('请先选择一个已存在的文件','err'); return; }
+  const msg = ($('#msg').value || '').trim() || ('Delete ' + path);
+  if(!confirm('确定删除 ' + path + ' ？会生成一次提交，可从提交历史恢复。')) return;
+  try{
+    await api('/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path), {method:'DELETE', body:{message: msg, sha: S.sha, branch: S.branch}});
+    toast('已删除 ' + path, 'ok');
+    newFile();
+    await loadTree();
+    S.commitsLoaded = false;
+  }catch(e){
+    toast(e.message, 'err');
+  }
+}
+
+function newFile(){
+  if(!guardDirty()) return;
+  S.path = S.origPath = ''; S.sha = ''; S.text = S.origText = ''; S.binary = false;
+  $('#path').value = '';
+  $('#bSha').style.display = 'none';
+  $('#code').disabled = false;
+  $('#code').value = '';
+  $('#btnSave').disabled = false;
+  $('#btnDelete').disabled = true;
+  $('#btnMd').style.display = 'none';
+  togglePreview(false);
+  $('#msg').value = 'Add new file';
+  renderCrumb('');
+  $('#crumb').innerHTML = '<span class="seg2">新建文件：在上方输入完整路径后保存</span>';
+  updateGutter(); updateStats(); setDirty(false);
+  $('#path').focus();
+  markActive('');
+}
+
+/* Markdown 预览 */
+function togglePreview(force){
+  const on = typeof force === 'boolean' ? force : !S.mdPreview;
+  S.mdPreview = on;
+  $('#preview').classList.toggle('on', on);
+  $('#btnMd').classList.toggle('primary', on);
+  if(on){
+    $('#preview').innerHTML = mdToHtml($('#code').value);
+    if($('#preview').innerHTML.trim() === '') $('#preview').innerHTML = '<p style="color:var(--dim)">（空文档）</p>';
+  }
+}
+function mdToHtml(src){
+  const E = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const inline = s => E(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function(m, alt, url){
+      return /^https?:|^data:image\//i.test(url) ? '<img alt="' + alt + '" src="' + url + '" loading="lazy">' : m;
+    })
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(m, txt, url){
+      return /^https?:/i.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener">' + txt + '</a>' : m;
+    });
+  const lines = String(src).replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let code = null, list = null, para = [];
+  const flush = ()=>{ if(para.length){ out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
+  const closeList = ()=>{ if(list){ out.push('</' + list + '>'); list = null; } };
+  const isTableRow = l => /^\s*\|.*\|\s*$/.test(l);
+  const cellsOf = l => l.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+  for(let i=0;i<lines.length;i++){
+    const line = lines[i];
+    if(/^```/.test(line)){
+      if(code === null){ flush(); closeList(); code = []; }
+      else { out.push('<pre><code>' + E(code.join('\n')) + '</code></pre>'); code = null; }
+      continue;
+    }
+    if(code !== null){ code.push(line); continue; }
+    if(isTableRow(line)){
+      flush(); closeList();
+      const rows = [];
+      let j = i;
+      while(j < lines.length && isTableRow(lines[j])){ rows.push(cellsOf(lines[j])); j++; }
+      const head = rows[0];
+      const body = (rows.length > 1 && rows[1].every(c=>/^:?-{2,}:?$/.test(c))) ? rows.slice(2) : rows.slice(1);
+      out.push('<table><thead><tr>' + head.map(c=>'<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
+        body.map(r=>'<tr>' + r.map(c=>'<td>' + inline(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
+      i = j - 1;
+      continue;
+    }
+    if(/^\s*$/.test(line)){ flush(); closeList(); continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if(h){ flush(); closeList(); const lv = h[1].length; out.push('<h' + lv + '>' + inline(h[2]) + '</h' + lv + '>'); continue; }
+    if(/^\s*([-*_])\s*\1\s*\1\s*$/.test(line)){ flush(); closeList(); out.push('<hr>'); continue; }
+    const bq = line.match(/^>\s?(.*)$/);
+    if(bq){ flush(); closeList(); out.push('<blockquote>' + inline(bq[1]) + '</blockquote>'); continue; }
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    if(ul){ flush(); if(list !== 'ul'){ closeList(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(ul[1]) + '</li>'); continue; }
+    const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+    if(ol){ flush(); if(list !== 'ol'){ closeList(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(ol[1]) + '</li>'); continue; }
+    flush(); para.push(line);
+  }
+  if(code !== null) out.push('<pre><code>' + E(code.join('\n')) + '</code></pre>');
+  flush(); closeList();
+  return out.join('\n');
+}
+
+/* ================= 提交记录 ================= */
+async function loadCommits(){
+  const box = $('#commitList');
+  box.innerHTML = '<div class="blank" style="padding:30px"><b>加载中…</b></div>';
+  try{
+    const list = await api('/repos/' + S.owner + '/' + S.repo + '/commits?sha=' + encodeURIComponent(S.branch) + '&per_page=30');
+    S.commitsLoaded = true;
+    if(!list.length){
+      box.innerHTML = '<div class="blank"><svg class="i"><use href="#i-commit"/></svg><b>该分支还没有提交</b><span class="sm">第一次提交后这里会出现时间线</span></div>';
+      return;
+    }
+    box.innerHTML = '<div class="timeline">' + list.map(c=>{
+      const msg = (c.commit.message || '').split('\n')[0];
+      const who = (c.author && c.author.login) || (c.commit.author && c.commit.author.name) || 'unknown';
+      const when = (c.commit.author && c.commit.author.date) || '';
+      return '<div class="cmit">' +
+        '<div class="l1">' + avatarHtml(who,'sm') + '<span class="msg">' + esc(msg) + '</span></div>' +
+        '<div class="l2"><span class="sha">' + c.sha.slice(0,7) + '</span><span>' + esc(who) + '</span><span>' + relTime(when) + '</span>' +
+        '<button class="lnk" data-sha="' + c.sha + '"><svg class="i" style="width:12px;height:12px"><use href="#i-code"/></svg>改动</button></div>' +
+        '<div class="files" data-for="' + c.sha + '"></div></div>';
+    }).join('') + '</div>';
+  }catch(e){
+    box.innerHTML = '<div class="blank"><svg class="i"><use href="#i-alert"/></svg><b>' + esc(e.message) + '</b></div>';
+  }
+}
+
+async function showCommit(sha, holder){
+  if(holder.dataset.loaded === '1'){ holder.innerHTML = ''; holder.dataset.loaded = '0'; return; }
+  holder.innerHTML = '<div class="patch" style="color:var(--dim)">加载改动…</div>';
+  try{
+    const c = await api('/repos/' + S.owner + '/' + S.repo + '/commits/' + sha);
+    const files = c.files || [];
+    holder.dataset.loaded = '1';
+    holder.innerHTML = files.map(f=>{
+      const patch = (f.patch || '').split('\n').map(l=>{
+        const cls = l.charAt(0) === '+' ? 'add' : l.charAt(0) === '-' ? 'del' : '';
+        return cls ? '<span class="' + cls + '">' + esc(l) + '</span>' : esc(l);
+      }).join('\n');
+      return '<div class="filechg">' + fileIcon(f.filename, false) + '<code style="background:none;border:none;padding:0">' + esc(f.filename) + '</code>' +
+        '<span class="plus">+' + f.additions + '</span><span class="minus">−' + f.deletions + '</span></div>' +
+        (patch ? '<pre class="patch">' + patch + '</pre>' : '<div class="patch" style="color:var(--dim)">二进制或过大文件，无文本 diff</div>');
+    }).join('') || '<div class="patch" style="color:var(--dim)">没有文件改动</div>';
+  }catch(e){
+    holder.innerHTML = '<div class="patch" style="color:var(--danger)">' + esc(e.message) + '</div>';
+  }
+}
+
+/* ================= Issues ================= */
+async function loadIssues(){
+  const box = $('#issueList');
+  box.innerHTML = '<div class="blank" style="padding:30px"><b>加载中…</b></div>';
+  try{
+    const list = await api('/repos/' + S.owner + '/' + S.repo + '/issues?state=open&per_page=50');
+    const issues = list.filter(x=>!x.pull_request);
+    S.issuesLoaded = true;
+    const cnt = $('#issueCount');
+    cnt.style.display = issues.length ? 'inline-block' : 'none';
+    cnt.textContent = issues.length;
+    if(!issues.length){
+      box.innerHTML = '<div class="blank"><svg class="i"><use href="#i-issue"/></svg><b>没有打开的 Issue</b><span class="sm">干净的仓库</span></div>';
+      return;
+    }
+    box.innerHTML = issues.map(i=>{
+      const labels = (i.labels || []).map(l=>{
+        const color = '#' + (l.color || '888888');
+        return '<span class="lbl" style="color:' + color + ';border-color:' + color + '55;background:' + color + '18">' + esc(l.name) + '</span>';
+      }).join('');
+      return '<div class="iss">' + avatarHtml(i.user.login, 'sm') +
+        '<div class="body"><div class="t">#' + i.number + ' ' + esc(i.title) + '</div>' +
+        '<div class="m"><span>' + esc(i.user.login) + '</span><span>' + relTime(i.created_at) + '</span><span>💬 ' + i.comments + '</span>' + labels + '</div></div></div>';
+    }).join('');
+  }catch(e){
+    box.innerHTML = '<div class="blank"><svg class="i"><use href="#i-alert"/></svg><b>' + esc(e.message) + '</b></div>';
+  }
+}
+
+/* ================= 仓库选择 ================= */
+async function openRepoPicker(){
+  if(!S.token){ toast('请先填写 Token','err'); return; }
+  $('#repoMask').classList.add('on');
+  const list = $('#repoList');
+  list.innerHTML = '<div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel"></div>';
+  try{
+    const repos = await api('/user/repos?per_page=100&sort=updated');
+    S.repoCache = repos;
+    renderRepoList('');
+  }catch(e){
+    list.innerHTML = '<div class="empty" style="padding:18px;color:var(--danger)">' + esc(e.message) + '</div>';
+  }
+}
+function renderRepoList(q){
+  const list = $('#repoList');
+  const repos = (S.repoCache || []).filter(r=>!q || r.full_name.toLowerCase().includes(q.toLowerCase()));
+  if(!repos.length){ list.innerHTML = '<div class="empty" style="padding:18px;color:var(--muted)">没有匹配的仓库</div>'; return; }
+  list.innerHTML = repos.map(r=>
+    '<div class="repo-row" data-full="' + esc(r.full_name) + '" data-branch="' + esc(r.default_branch) + '">' +
+    '<svg class="fic" style="color:var(--muted)"><use href="' + (r.private ? '#i-lock' : '#i-repo') + '"/></svg>' +
+    '<div class="rc"><div class="n">' + esc(r.name) + (r.private ? ' <span class="tagchip priv">私有</span>' : '') + '</div>' +
+    '<div class="d">' + esc(r.description || '—') + '</div></div>' +
+    '<div class="st">' + esc(r.language || '') + (r.stargazers_count ? '<br>★ ' + r.stargazers_count : '') + '</div></div>').join('');
+  list.querySelectorAll('.repo-row').forEach(row=>{
+    row.onclick = ()=>{
+      const parts = row.dataset.full.split('/');
+      $('#owner').value = parts[0];
+      $('#repo').value = parts[1];
+      S.branch = row.dataset.branch;
+      $('#repoMask').classList.remove('on');
+      connect();
+    };
+  });
+}
+
+/* ================= 事件绑定 ================= */
+$('#code').addEventListener('input', ()=>{
+  updateGutter(); updateStats();
+  setDirty($('#code').value !== S.origText);
+  if(S.mdPreview) togglePreview(true);
+});
+$('#code').addEventListener('scroll', ()=>{ $('#gutter').scrollTop = $('#code').scrollTop; });
+$('#code').addEventListener('keydown', e=>{
+  if(e.key === 'Tab'){
+    e.preventDefault();
+    const ta = e.target, s = ta.selectionStart, en = ta.selectionEnd;
+    ta.value = ta.value.slice(0,s) + '  ' + ta.value.slice(en);
+    ta.selectionStart = ta.selectionEnd = s + 2;
+    updateGutter(); updateStats(); setDirty(true);
+    if(S.mdPreview) togglePreview(true);
+  }
+});
+document.addEventListener('keydown', e=>{
+  const mod = e.ctrlKey || e.metaKey;
+  if(mod && e.key.toLowerCase() === 's'){ e.preventDefault(); if(!$('#btnSave').disabled) saveFile(); }
+  if(mod && e.key.toLowerCase() === 'k'){ e.preventDefault(); $('#filter').focus(); $('#filter').select(); }
+  if(e.key === 'Escape'){ $('#repoMask').classList.remove('on'); $('#helpMask').classList.remove('on'); }
+});
+
+$('#btnConnect').onclick = connect;
+$('#btnSetup').onclick = ()=>{
+  document.body.classList.toggle('connected');
+  if(!document.body.classList.contains('connected')) $('#token').focus();
+};
+$('#btnEye').onclick = ()=>{ const t = $('#token'); t.type = t.type === 'password' ? 'text' : 'password'; };
+$('#btnRefresh').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } S.commitsLoaded = false; loadTree(); };
+$('#btnNew').onclick = newFile;
+$('#btnSave').onclick = saveFile;
+$('#btnDelete').onclick = deleteFile;
+$('#btnCopy').onclick = ()=>{ if(!$('#code').value){ toast('没有可复制的内容','err'); return; } copyText($('#code').value); };
+$('#btnMd').onclick = ()=> togglePreview();
+$('#btnLoadCommits').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } loadCommits(); };
+$('#btnLoadIssues').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } loadIssues(); };
+$('#btnTheme').onclick = ()=>{ document.documentElement.classList.toggle('light'); syncThemeIcon(); savePrefs(); };
+$('#btnHelp').onclick = ()=> $('#helpMask').classList.add('on');
+$('#helpClose').onclick = ()=> $('#helpMask').classList.remove('on');
+$('#btnRepos').onclick = openRepoPicker;
+$('#repoClose').onclick = ()=> $('#repoMask').classList.remove('on');
+$('#repoFilter').oninput = e=> renderRepoList(e.target.value);
+$('#helpMask').onclick = e=>{ if(e.target.id === 'helpMask') $('#helpMask').classList.remove('on'); };
+$('#repoMask').onclick = e=>{ if(e.target.id === 'repoMask') $('#repoMask').classList.remove('on'); };
+$('#remember').onchange = e=>{ S.remember = e.target.checked; savePrefs(); };
+
+$('#btnFsUp').onclick = ()=> changeFont(1);
+$('#btnFsDown').onclick = ()=> changeFont(-1);
+function changeFont(d){
+  const cur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--code-fs')) || 12.7;
+  const next = Math.min(17, Math.max(11, Math.round((cur + d) * 10) / 10));
+  document.documentElement.style.setProperty('--code-fs', next + 'px');
+  $('#gutter').scrollTop = $('#code').scrollTop;
+  savePrefs();
+}
+
+$('#branchSel').onchange = async e=>{
+  S.branch = e.target.value;
+  savePrefs();
+  $('#cbBranch').textContent = S.branch;
+  $('#headBranch').textContent = S.branch;
+  if(S.owner){ await loadTree(); S.commitsLoaded = false; }
+};
+
+$('#filter').oninput = e=> applyFilter(e.target.value);
+
+$('#commitList').addEventListener('click', e=>{
+  const b = e.target.closest('button.lnk');
+  if(!b) return;
+  const holder = document.querySelector('.files[data-for="' + b.dataset.sha + '"]');
+  if(holder) showCommit(b.dataset.sha, holder);
+});
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x === t));
+    document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+    $('#pane-' + t.dataset.pane).classList.add('on');
+    if(t.dataset.pane === 'commits' && S.owner && !S.commitsLoaded) loadCommits();
+    if(t.dataset.pane === 'issues' && S.owner && !S.issuesLoaded) loadIssues();
+  };
+});
+
+/* 侧栏拖拽 */
+(function(){
+  const sp = $('#splitter'), aside = $('#aside');
+  let dragging = false;
+  sp.addEventListener('pointerdown', ev=>{
+    dragging = true; sp.classList.add('drag');
+    sp.setPointerCapture(ev.pointerId);
+  });
+  sp.addEventListener('pointermove', ev=>{
+    if(!dragging) return;
+    const w = Math.min(520, Math.max(240, ev.clientX));
+    document.documentElement.style.setProperty('--side', w + 'px');
+  });
+  sp.addEventListener('pointerup', ev=>{
+    if(!dragging) return;
+    dragging = false; sp.classList.remove('drag');
+    try{ sp.releasePointerCapture(ev.pointerId); }catch(e){}
+    savePrefs();
+  });
+})();
+
+/* 粘贴网址解析 */
+function parseRepoUrl(input){
+  const v = input.value.trim();
+  if(/^https?:\/\/github\.com\//i.test(v)){
+    const m2 = v.match(/github\.com\/([^\/]+)\/([^\/?#]+)/i);
+    if(m2){ $('#owner').value = m2[1]; $('#repo').value = m2[2].replace(/\.git$/, ''); }
+  }
+}
+$('#owner').addEventListener('input', ()=> parseRepoUrl($('#owner')));
+$('#repo').addEventListener('input', ()=> parseRepoUrl($('#repo')));
+
+window.addEventListener('beforeunload', e=>{
+  if(S.dirty){ e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ================= 启动 ================= */
+document.querySelectorAll('.pane .blank').forEach(b=>{
+  if(!b.querySelector('svg')){
+    b.innerHTML = '<svg class="i"><use href="#i-commit"/></svg><b>还没有数据</b><span class="sm">连接仓库后点右上角刷新</span>';
+  }
+});
+$('#commitList').innerHTML = '<div class="blank"><svg class="i"><use href="#i-commit"/></svg><b>还没有提交记录</b><span class="sm">连接仓库后点刷新按钮</span></div>';
+$('#issueList').innerHTML = '<div class="blank"><svg class="i"><use href="#i-issue"/></svg><b>还没有 Issue 数据</b><span class="sm">连接仓库后点刷新按钮</span></div>';
+
+loadPrefs();
+updateGutter(); updateStats(); setDirty(false);
+if(S.token && $('#owner').value.trim() && $('#repo').value.trim()) connect();
+</script>
+</body>
+</html>
