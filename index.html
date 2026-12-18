@@ -255,6 +255,14 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
 @keyframes fade{from{opacity:0}to{opacity:1}}
 html.light .mask{background:rgba(0,0,0,.28)}
 html.light .scrim{background:rgba(0,0,0,.22)}
+.imgbox{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:18px;background:var(--bg);overflow:auto;z-index:4}
+.imgbox.on{display:flex}
+.imgbox img{max-width:100%;max-height:calc(100% - 34px);object-fit:contain;border:1px solid var(--line);border-radius:var(--r-sm)}
+.imgbox .meta{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.draftbar{display:none;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12.5px;color:var(--txt)}
+.draftbar.on{display:flex}
+.draftbar .sp{flex:1}
+.draftbar button{height:25px;padding:0 9px;font-size:12px}
 .modal{width:min(580px,100%);max-height:82vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;box-shadow:none;animation:pop .16s ease}
 @keyframes pop{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
 .modal .mh{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}
@@ -433,6 +441,9 @@ html.light .scrim{background:rgba(0,0,0,.22)}
   <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-empty" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 13h6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3.5 3.5L15 14l5 5"/></symbol>
 </defs></svg>
 
 <!-- ================= 顶栏 ================= -->
@@ -516,14 +527,21 @@ html.light .scrim{background:rgba(0,0,0,.22)}
         <svg class="i" style="color:var(--dim)"><use href="#i-file"/></svg>
         <input class="pathin" id="path" placeholder="path/to/file.md （新建时直接填完整路径）" spellcheck="false">
         <button class="ghost icon" id="btnMd" title="Markdown 预览" style="display:none"><svg class="i"><use href="#i-md"/></svg></button>
+        <button class="ghost icon" id="btnDl" title="下载当前文件源码" style="display:none"><svg class="i"><use href="#i-download"/></svg></button>
+        <button class="ghost icon" id="btnUp" title="上传图片到仓库"><svg class="i"><use href="#i-upload"/></svg></button>
         <button class="ghost fbtn" id="btnFsDown" title="缩小字号">A−</button>
         <button class="ghost fbtn" id="btnFsUp" title="放大字号">A＋</button>
         <span class="mini" id="bSha" style="display:none">—</span>
+      </div>
+      <div class="draftbar" id="draftBar">
+        <svg class="i" style="color:var(--accent)"><use href="#i-info"/></svg><span id="draftTxt">检测到未提交的草稿</span><span class="sp"></span>
+        <button class="ghost" id="draftRestore">恢复</button><button class="ghost" id="draftDrop">丢弃</button>
       </div>
       <div class="ed-wrap">
         <pre id="gutter">1</pre>
         <textarea id="code" spellcheck="false" placeholder="从左侧选择文件，或点「＋」新建文件…"></textarea>
         <div class="preview" id="preview"></div>
+        <div class="imgbox" id="imgView"><img id="imgEl" alt=""><div class="meta" id="imgMeta"></div></div>
       </div>
       <div class="commitbar">
         <div class="msgbox"><svg class="i" style="width:14px;height:14px"><use href="#i-commit"/></svg><input id="msg" placeholder="提交说明，如：update readme"></div>
@@ -548,6 +566,7 @@ html.light .scrim{background:rgba(0,0,0,.22)}
   </section>
 </main>
 
+<input type="file" id="fileUpload" accept="image/*,.svg,.ico,.pdf" style="display:none">
 <div class="scrim" id="scrim"></div>
 
 <!-- ================= 更多菜单（移动端） ================= -->
@@ -558,6 +577,8 @@ html.light .scrim{background:rgba(0,0,0,.22)}
       <button class="sheet-btn" data-act="setup"><svg class="i"><use href="#i-key"/></svg>连接设置</button>
       <button class="sheet-btn" data-act="repos"><svg class="i"><use href="#i-repo"/></svg>选择仓库</button>
       <button class="sheet-btn" data-act="theme"><svg class="i"><use href="#i-moon"/></svg>切换深浅主题</button>
+      <button class="sheet-btn" data-act="upload"><svg class="i"><use href="#i-image"/></svg>上传图片</button>
+      <button class="sheet-btn" data-act="zip"><svg class="i"><use href="#i-download"/></svg>下载仓库源码（ZIP）</button>
       <button class="sheet-btn" data-act="help"><svg class="i"><use href="#i-help"/></svg>使用说明</button>
     </div>
   </div>
@@ -584,7 +605,11 @@ html.light .scrim{background:rgba(0,0,0,.22)}
       <p>粘贴 Token，填 Owner / Repo（也可直接粘贴仓库网址自动解析），点「连接」。分支会自动列出，可随时切换。</p>
       <h4><span class="num">3</span>读写</h4>
       <p>左侧点文件即读取；改完填提交说明点「保存并提交」，等价于在网页上新建一次 commit。改路径会写到新路径（原文件保留）；「删除」会生成一次删除提交，可从历史上找回。</p>
-      <h4><span class="num">4</span>快捷键</h4>
+      <h4><span class="num">4</span>图片与下载</h4>
+      <p>打开 png / jpg / svg 等会自动显示只读预览；点编辑区右上角「上传」（或手机端「⋯ → 上传图片」）可把图片按 base64 直接提交到仓库，当前是 Markdown 时会顺手插入 <code>![](...)</code> 引用。右上角下载按钮导出当前文件源码；「⋯ → 下载仓库源码（ZIP）」把整个分支打包成 zip（浏览器内打包，不经过第三方）。</p>
+      <h4><span class="num">5</span>草稿保护</h4>
+      <p>编辑时每停手 0.7 秒就把内容存到本机；误关页面后重新打开同一文件，顶部会出现「恢复 / 丢弃」提示条。提交成功或删除文件后草稿自动清空。</p>
+      <h4><span class="num">6</span>快捷键</h4>
       <p><code>Ctrl/⌘ + S</code> 保存并提交 · <code>Ctrl + K</code> 聚焦文件搜索 · <code>Tab</code> 插入两个空格 · 侧栏右边缘可拖拽调宽。</p>
       <div class="warn"><b>安全提示</b><br>Token 仅存在于页面内存，直接请求 <code>api.github.com</code>，不经过任何第三方服务器；勾选「记住 Token」才会写入本机 localStorage，共用电脑请勿勾选。用完可在 GitHub 撤销。</div>
       <h4><span class="num">5</span>限制</h4>
@@ -620,6 +645,7 @@ const EXT_COLOR = {
   png:'#b48ef0', jpg:'#b48ef0', jpeg:'#b48ef0', gif:'#b48ef0', webp:'#b48ef0', svg:'#f5b942', ico:'#b48ef0',
   lock:'#7b8b9c', gitignore:'#7b8b9c', dockerfile:'#58a6ff', makefile:'#c98a5a'
 };
+const IMG_EXT = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif)$/i;
 const BIN_EXT = /\.(png|jpe?g|gif|webp|ico|bmp|tiff?|pdf|zip|gz|tgz|rar|7z|jar|exe|dll|so|dylib|woff2?|ttf|otf|eot|mp3|wav|ogg|flac|mp4|mov|avi|mkv|webm|psd|ai|sketch|class|pyc)$/i;
 
 /* ================= 基础工具 ================= */
@@ -831,8 +857,10 @@ async function loadTree(){
   try{
     const data = await api('/repos/' + S.owner + '/' + S.repo + '/git/trees/' + encodeURIComponent(S.branch) + '?recursive=1');
     const blobs = (data.tree || []).filter(x=>x.type === 'blob');
+    const truncated = !!data.truncated;
     S.tree = blobs;
     renderTree(blobs);
+    if(truncated) toast('仓库过大，文件树可能不完整（GitHub 截断）','err');
     $('#headBranch').textContent = blobs.length + ' 文件 · ' + S.branch;
   }catch(e){
     tree.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
@@ -971,6 +999,7 @@ async function openFile(path){
       text = b64decode(data.content || '');
     }
     const binary = BIN_EXT.test(path) || text.indexOf('\u0000') >= 0;
+    const isImg = IMG_EXT.test(path);
     S.binary = binary;
     S.path = S.origPath = path;
     S.sha = data.sha;
@@ -979,18 +1008,23 @@ async function openFile(path){
     $('#path').value = path;
     $('#bSha').style.display = 'inline-flex';
     $('#bSha').textContent = 'sha ' + data.sha.slice(0,7);
-    $('#code').value = binary ? '⛔ 二进制文件（' + fmtSize(data.size) + '），不支持在线编辑。' : text;
+    $('#code').value = binary ? (isImg ? '🖼 图片文件（' + fmtSize(data.size) + '）· 只读预览，如需替换请用顶部「上传」按钮' : '⛔ 二进制文件（' + fmtSize(data.size) + '），不支持在线编辑。') : text;
     $('#code').disabled = binary;
     $('#btnSave').disabled = binary;
     $('#btnDelete').disabled = false;
     $('#btnMd').style.display = /\.(md|markdown)$/i.test(path) ? 'inline-flex' : 'none';
     if(!/\.(md|markdown)$/i.test(path)) togglePreview(false);
     if(!binary) $('#msg').value = 'Update ' + path;
+    if(isImg) showImg(path, data.size); else hideImg();
+    $('#btnDl').style.display = 'inline-flex';
     renderCrumb(path);
-    updateGutter(); updateStats(); setDirty(false);
+    updateGutter(); updateStats();
+    if(binary) $('#stats').innerHTML = '<span>' + fmtSize(data.size) + '</span><span>只读</span>';
+    setDirty(false);
     markActive(path);
     closeDrawer();
     $('#code').scrollTop = 0; $('#gutter').scrollTop = 0;
+    if(!binary) checkDraft(path, text); else $('#draftBar').classList.remove('on');
   }catch(e){
     toast(e.message, 'err');
   }
@@ -1009,7 +1043,17 @@ async function saveFile(){
   const old = btn.innerHTML;
   btn.disabled = true; btn.innerHTML = '提交中…';
   try{
-    const res = await api('/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path), {method:'PUT', body});
+    const url = '/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path);
+    let res;
+    try{
+      res = await api(url, {method:'PUT', body});
+    }catch(e){
+      if(!/409/.test(e.message)) throw e;
+      if(!confirm('远端文件已被修改（SHA 冲突）。\n要用当前内容覆盖远端版本吗？')) throw e;
+      const fresh = await api(url + '?ref=' + encodeURIComponent(S.branch));
+      body.sha = fresh.sha;
+      res = await api(url, {method:'PUT', body});
+    }
     S.sha = res.content ? res.content.sha : S.sha;
     S.path = S.origPath = path;
     S.text = S.origText = text;
@@ -1020,6 +1064,7 @@ async function saveFile(){
     const isMd = /\.(md|markdown)$/i.test(path);
     $('#btnMd').style.display = isMd ? 'inline-flex' : 'none';
     if(!isMd) togglePreview(false);
+    clearDraft();
     toast('已提交 ' + (res.commit ? res.commit.sha.slice(0,7) : path), 'ok');
     await loadTree();
     markActive(path);
@@ -1038,6 +1083,7 @@ async function deleteFile(){
   if(!confirm('确定删除 ' + path + ' ？会生成一次提交，可从提交历史恢复。')) return;
   try{
     await api('/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path), {method:'DELETE', body:{message: msg, sha: S.sha, branch: S.branch}});
+    clearDraft();
     toast('已删除 ' + path, 'ok');
     newFile();
     await loadTree();
@@ -1057,6 +1103,9 @@ function newFile(){
   $('#btnSave').disabled = false;
   $('#btnDelete').disabled = true;
   $('#btnMd').style.display = 'none';
+  $('#btnDl').style.display = 'none';
+  hideImg();
+  clearDraft();
   togglePreview(false);
   $('#msg').value = 'Add new file';
   renderCrumb('');
@@ -1064,6 +1113,211 @@ function newFile(){
   updateGutter(); updateStats(); setDirty(false);
   $('#path').focus();
   markActive('');
+}
+
+
+/* ================= 图片预览 / 上传 / 下载 / 草稿 ================= */
+function rawPath(p){ return p.split('/').map(encodeURIComponent).join('/'); }
+function rawUrl(p, bust){
+  return 'https://raw.githubusercontent.com/' + S.owner + '/' + S.repo + '/' + encodeURIComponent(S.branch) + '/' + rawPath(p) + (bust ? '?t=' + Date.now() : '');
+}
+let imgObjUrl = '';
+async function showImg(path, size){
+  const v = $('#imgView');
+  v.classList.add('on');
+  $('#imgMeta').textContent = path + ' · ' + fmtSize(size) + ' · 加载中…';
+  if(imgObjUrl){ URL.revokeObjectURL(imgObjUrl); imgObjUrl = ''; }
+  try{
+    const r = await fetch(API + '/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path) + '?ref=' + encodeURIComponent(S.branch),
+      {headers:{'Authorization':'Bearer ' + S.token, 'Accept':'application/vnd.github.raw'}});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    imgObjUrl = URL.createObjectURL(r.blob ? await r.blob() : new Blob([await r.arrayBuffer()]));
+    $('#imgEl').src = imgObjUrl;
+  }catch(e){
+    $('#imgEl').src = rawUrl(path, true);
+  }
+  $('#imgMeta').textContent = path + ' · ' + fmtSize(size) + ' · 只读预览';
+}
+function hideImg(){ $('#imgView').classList.remove('on'); $('#imgEl').removeAttribute('src'); }
+
+function b64ToU8(b64){
+  const bin = atob((b64 || '').replace(/\s/g, ''));
+  const u8 = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function saveBlob(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1600);
+}
+
+/* 下载当前文件（源码） */
+async function downloadCurrent(){
+  const path = S.origPath || $('#path').value.trim();
+  if(!path){ toast('请先选择一个文件','err'); return; }
+  const name = path.split('/').pop();
+  try{
+    if(S.binary){
+      const r = await fetch(API + '/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(path) + '?ref=' + encodeURIComponent(S.branch),
+        {headers:{'Authorization':'Bearer ' + S.token, 'Accept':'application/vnd.github.raw'}});
+      if(!r.ok) throw new Error('下载失败（HTTP ' + r.status + '）');
+      const bd = r.blob ? await r.blob() : new Blob([await r.arrayBuffer()]);
+      saveBlob(bd, name);
+    }else{
+      saveBlob(new Blob([$('#code').value], {type:'text/plain;charset=utf-8'}), name);
+    }
+    toast('已下载 ' + name, 'ok');
+  }catch(e){ toast(e.message, 'err'); }
+}
+
+/* ===== 极简 ZIP 打包（store，不压缩） ===== */
+let CRC_T = null;
+function crc32(u8){
+  if(!CRC_T){
+    CRC_T = new Uint32Array(256);
+    for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC_T[n] = c >>> 0; }
+  }
+  let c = 0xFFFFFFFF;
+  for(let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(entries){
+  const te = new TextEncoder();
+  const now = new Date();
+  const time = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const date = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const parts = [], central = [];
+  let offset = 0, cdSize = 0;
+  entries.forEach(e=>{
+    const name = te.encode(e.name);
+    const data = e.data;
+    const crc = crc32(data), size = data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(8, 0, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
+    cd.setUint16(8, 0x0800, true); cd.setUint16(10, 0, true); cd.setUint16(12, time, true); cd.setUint16(14, date, true);
+    cd.setUint32(16, crc, true); cd.setUint32(20, size, true); cd.setUint32(24, size, true);
+    cd.setUint16(28, name.length, true); cd.setUint16(30, 0, true); cd.setUint16(32, 0, true);
+    cd.setUint16(34, 0, true); cd.setUint16(36, 0, true); cd.setUint32(38, 0, true); cd.setUint32(42, offset, true);
+    central.push(new Uint8Array(cd.buffer), name);
+    cdSize += 46 + name.length;
+    offset += 30 + name.length + size;
+  });
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(4, 0, true); eocd.setUint16(6, 0, true);
+  eocd.setUint16(8, entries.length, true); eocd.setUint16(10, entries.length, true);
+  eocd.setUint32(12, cdSize, true); eocd.setUint32(16, offset, true); eocd.setUint16(20, 0, true);
+  return new Blob(parts.concat(central, [new Uint8Array(eocd.buffer)]), {type:'application/zip'});
+}
+
+/* 下载整仓库源码（ZIP） */
+async function downloadZip(){
+  if(!S.owner){ toast('请先连接仓库','err'); return; }
+  if(!S.tree || !S.tree.length){ await loadTree(); }
+  const files = (S.tree || []).slice();
+  if(!files.length){ toast('该分支没有文件','err'); return; }
+  const total = files.reduce((a, b)=>a + (b.size || 0), 0);
+  if(files.length > 400 || total > 60 * 1024 * 1024){
+    if(!confirm('共有 ' + files.length + ' 个文件（约 ' + fmtSize(total) + '），全部拉取需要一点时间。继续？')) return;
+  }
+  const oldStatus = $('#statusTxt').textContent;
+  const entries = [];
+  let done = 0;
+  for(const f of files){
+    try{
+      const blob = await api('/repos/' + S.owner + '/' + S.repo + '/git/blobs/' + f.sha);
+      entries.push({name: f.path, data: b64ToU8(blob.content || '')});
+    }catch(e){ console.warn('skip', f.path, e.message); }
+    done++;
+    if(done % 4 === 0 || done === files.length) setStatus('打包 ' + done + '/' + files.length, 'on');
+  }
+  setStatus(oldStatus);
+  if(!entries.length){ toast('没有成功拉取到文件','err'); return; }
+  saveBlob(makeZip(entries), S.repo + '-' + S.branch + '.zip');
+  toast('已打包 ' + entries.length + ' 个文件', 'ok');
+}
+
+/* 上传图片（base64 直传 Contents API） */
+function onUpload(ev){
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!f) return;
+  if(f.size > 8 * 1024 * 1024){ toast('图片超过 8 MB，先用工具压缩一下','err'); return; }
+  const cur = $('#path').value.trim();
+  const dir = cur.indexOf('/') >= 0 ? cur.slice(0, cur.lastIndexOf('/') + 1) : '';
+  const target = (prompt('上传到哪个路径？（可直接改文件名）', dir + f.name) || '').trim().replace(/^\/+/, '');
+  if(!target) return;
+  const fr = new FileReader();
+  fr.onload = async ()=>{
+    const b64 = String(fr.result).split(',')[1] || '';
+    try{
+      const body = {message:'Upload ' + target, content: b64, branch: S.branch};
+      const url = '/repos/' + S.owner + '/' + S.repo + '/contents/' + enc(target);
+      try{
+        const ex = await api(url + '?ref=' + encodeURIComponent(S.branch));
+        if(ex && ex.sha) body.sha = ex.sha;
+      }catch(err){}
+      await api(url, {method:'PUT', body});
+      toast('已上传 ' + target, 'ok');
+      await loadTree();
+      const isMd = /\.(md|markdown)$/i.test(cur);
+      if(isMd && !S.binary){
+        const alt = f.name.replace(/\.[^.]+$/, '');
+        const ins = '![' + alt + '](' + target + ')';
+        const ta = $('#code'), sp = ta.selectionStart;
+        ta.value = ta.value.slice(0, sp) + ins + ta.value.slice(ta.selectionEnd);
+        ta.selectionStart = ta.selectionEnd = sp + ins.length;
+        updateGutter(); updateStats(); setDirty(ta.value !== S.origText); scheduleDraft();
+        if(S.mdPreview) togglePreview(true);
+        toast('已插入图片引用，记得提交当前文档','ok');
+      }else if(cur === target){
+        await openFile(target);
+      }
+    }catch(e){ toast(e.message, 'err'); }
+  };
+  fr.readAsDataURL(f);
+}
+
+/* 未提交草稿（localStorage 自动保存） */
+const DRAFT_KEY = 'ghrepo.draft.v1';
+let draftTimer = 0;
+function scheduleDraft(){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 700); }
+function saveDraft(){
+  const path = $('#path').value.trim();
+  if(!path || S.binary) return;
+  try{ localStorage.setItem(DRAFT_KEY, JSON.stringify({path, text:$('#code').value, ts:Date.now()})); }catch(e){}
+}
+function clearDraft(){
+  clearTimeout(draftTimer);
+  try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+  $('#draftBar').classList.remove('on');
+}
+function checkDraft(path, serverText){
+  const bar = $('#draftBar');
+  bar.classList.remove('on');
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); }catch(e){}
+  if(!d || d.path !== path || d.text === serverText) return;
+  const min = Math.max(1, Math.round((Date.now() - d.ts) / 60000));
+  $('#draftTxt').textContent = '本机存有草稿（' + min + ' 分钟前），与线上版本不同';
+  bar.classList.add('on');
+  $('#draftRestore').onclick = ()=>{
+    $('#code').value = d.text;
+    updateGutter(); updateStats(); setDirty(d.text !== S.origText);
+    if(S.mdPreview) togglePreview(true);
+    bar.classList.remove('on');
+    toast('已恢复草稿，记得提交','ok');
+  };
+  $('#draftDrop').onclick = ()=> clearDraft();
 }
 
 /* Markdown 预览 */
@@ -1248,7 +1502,7 @@ function renderRepoList(q){
 
 /* ================= 事件绑定 ================= */
 $('#code').addEventListener('input', ()=>{
-  updateGutter(); updateStats();
+  updateGutter(); updateStats(); scheduleDraft();
   setDirty($('#code').value !== S.origText);
   if(S.mdPreview) togglePreview(true);
 });
@@ -1298,6 +1552,8 @@ document.querySelectorAll('#moreMask [data-act]').forEach(b=>{
     if(act === 'repos') openRepoPicker();
     if(act === 'theme'){ document.documentElement.classList.toggle('light'); syncThemeIcon(); savePrefs(); }
     if(act === 'help') $('#helpMask').classList.add('on');
+    if(act === 'zip') downloadZip();
+    if(act === 'upload'){ if(!S.owner){ toast('请先连接仓库','err'); return; } $('#fileUpload').click(); }
   };
 });
 window.addEventListener('resize', ()=>{ if(!isMobile()){ closeDrawer(); closeSetup(); } });
@@ -1308,6 +1564,9 @@ $('#btnSave').onclick = saveFile;
 $('#btnDelete').onclick = deleteFile;
 $('#btnCopy').onclick = ()=>{ if(!$('#code').value){ toast('没有可复制的内容','err'); return; } copyText($('#code').value); };
 $('#btnMd').onclick = ()=> togglePreview();
+$('#btnDl').onclick = downloadCurrent;
+$('#btnUp').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } $('#fileUpload').click(); };
+$('#fileUpload').onchange = onUpload;
 $('#btnLoadCommits').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } loadCommits(); };
 $('#btnLoadIssues').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } loadIssues(); };
 $('#btnTheme').onclick = ()=>{ document.documentElement.classList.toggle('light'); syncThemeIcon(); savePrefs(); };
