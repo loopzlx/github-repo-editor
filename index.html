@@ -269,7 +269,7 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
 .doc .warn{border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:10px;padding:10px 12px;margin-top:10px;color:var(--txt)}
 
 /* Toast */
-#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:9px;z-index:90;max-width:min(380px,86vw)}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:9px;z-index:90;max-width:min(380px,86vw);pointer-events:none}
 .toast{display:flex;gap:9px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 13px;font-size:12.5px;box-shadow:var(--sh);animation:tin .2s cubic-bezier(.2,.8,.3,1);line-height:1.5}
 .toast .ti{width:18px;height:18px;flex:none;margin-top:1px}
 .toast.ok{border-left:3px solid var(--accent2)}
@@ -279,18 +279,115 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
 @keyframes tin{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 .toast.out{opacity:0;transform:translateY(8px);transition:.25s}
 
-/* 响应式 */
-@media(max-width:980px){
-  body{overflow:auto}
-  .setup{grid-template-columns:1fr 1fr;max-height:none}
-  body.connected .setup{max-height:0}
-  main{grid-template-columns:1fr;flex:none}
-  aside{border-right:none;border-bottom:1px solid var(--line);max-height:44vh}
-  .splitter{display:none}
-  section.work{min-height:74vh}
-  .crumbbar{display:none}
-  .stats{display:none}
+/* ===== 移动端专用元素（桌面隐藏） ===== */
+.only-m{display:none !important}
+.scrim{position:fixed;inset:0;background:rgba(3,8,14,.58);backdrop-filter:blur(2px);z-index:64;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.setup-head{display:none}
+.sheet-btn{display:flex;align-items:center;gap:10px;width:100%;padding:12px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:14px;justify-content:flex-start}
+.sheet-btn:hover{background:var(--panel3)}
+.sheet-btn svg{color:var(--accent)}
+
+/* 平板 */
+@media(max-width:1180px){
+  .crumbbar{max-width:34vw}
 }
+
+/* ===== 手机 ===== */
+@media(max-width:860px),(max-height:520px) and (max-width:1000px){
+  body{overflow:hidden;font-size:14px}
+  header{padding:6px 10px 4px;gap:5px 7px;min-height:48px;flex-wrap:nowrap}
+  .brand{gap:8px;min-width:0;flex:none}
+  .brand .sub{display:none}
+  .brand .ttl>span:first-child{font-size:13px;white-space:nowrap}
+  .logo{width:28px;height:28px;border-radius:9px}
+  .logo svg{width:15px;height:15px}
+  .status{padding:0;border:none;background:none;max-width:none;gap:0}
+  .status span{display:none}
+  .status .dot{width:8px;height:8px}
+  .crumbbar{display:flex !important;order:3;flex:1 1 100%;max-width:none;justify-content:flex-start;padding:3px 10px;font-size:11.5px;gap:5px;border-radius:9px}
+  .crumbbar b{max-width:150px}
+  .crumbbar .br{max-width:90px;overflow:hidden}
+  .hide-m{display:none !important}
+  .only-m{display:inline-flex !important}
+
+  /* 连接面板变成全屏卡片 */
+  .setup{
+    position:fixed;inset:0;z-index:66;display:none;grid-template-columns:1fr;gap:11px;
+    align-content:start;
+    padding:calc(10px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
+    max-height:none;overflow:auto;background:var(--panel);border:none;opacity:1;pointer-events:auto;
+  }
+  body.setup-open .setup{display:grid}
+  body.connected .setup{max-height:none;opacity:1;pointer-events:auto;padding-top:12px;border-bottom-color:var(--line)}
+  .setup-head{display:flex;align-items:center;gap:10px;padding:2px 0 10px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600;position:sticky;top:0;background:var(--panel);z-index:2}
+  .setup-head .spacer{flex:1}
+  .fld label{font-size:11px}
+  .fld input,.fld select{height:44px;font-size:15px}
+  #token{font-size:13px}
+  .setup .actions{display:block;padding:0}
+  .setup .actions button.primary{width:100%;height:46px;justify-content:center;font-size:14.5px}
+  .chk{font-size:12.5px;padding:2px 0}
+  .scope{gap:6px}
+  .chip{font-size:10.5px}
+
+  /* 单列主区 + 抽屉式文件树 */
+  main{grid-template-columns:1fr;min-height:0}
+  aside{
+    position:fixed;left:0;top:0;bottom:0;width:min(88vw,380px);z-index:65;max-height:none;
+    transform:translateX(-104%);transition:transform .24s cubic-bezier(.2,.8,.3,1);
+    box-shadow:0 20px 60px rgba(0,0,0,.5);border-right:1px solid var(--line);
+    padding-top:env(safe-area-inset-top);
+  }
+  body.drawer-open aside{transform:none}
+  .splitter{display:none}
+  section.work{min-height:0;height:100%}
+
+  .tabs{padding:7px 9px;gap:6px}
+  .seg{padding:3px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .tab{padding:7px 10px;font-size:12.5px;gap:5px}
+  .tab svg{width:13px;height:13px}
+  .mini{display:none}
+
+  .ed-head{padding:8px 10px;gap:6px}
+  .ed-head>svg.i{display:none}
+  .pathin{height:40px;font-size:13px}
+  .ed-head button{min-height:34px}
+  .ed-wrap{min-height:0}
+  #gutter{width:36px;padding:10px 4px;font-size:11.5px}
+  #code{padding:10px 10px;font-size:12.2px}
+  .preview{padding:14px 15px 40px;font-size:14px}
+  .preview h1{font-size:1.45em}
+
+  .commitbar{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
+  .msgbox{height:40px;min-width:0;flex:1 1 100%}
+  .stats{display:none}
+  #btnCopy{display:none}
+  #btnDelete{flex:none;height:40px;padding:0 12px}
+  #btnSave{flex:1;height:40px;justify-content:center;font-size:14px}
+
+  .list{padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
+  .timeline{padding-left:18px}
+  .timeline::before{left:5px}
+  .cmit::before{left:-17px;top:17px;width:8px;height:8px}
+  .cmit{padding:10px 11px;border-radius:10px}
+  .cmit .l2{gap:7px}
+  .iss{padding:10px 11px}
+  .blank{padding:44px 16px}
+  .blank svg{width:30px;height:30px}
+
+  .mask{padding:12px}
+  .modal{width:100%;max-height:86vh;border-radius:14px}
+  .modal .mb{padding:6px}
+  .repo-row{padding:10px}
+  .repo-row .st{display:none}
+  .doc{font-size:13px;line-height:1.85}
+  .doc .warn{padding:10px}
+  #toasts{left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));max-width:none}
+  .toast{font-size:13px}
+  .side-foot{font-size:10px;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+}
+
 </style>
 </head>
 <body>
@@ -329,6 +426,7 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.5 6.6 20.3l1.1-6.1L3.2 9.9l6.1-.8z"/></symbol>
   <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-empty" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 13h6"/></symbol>
 </defs></svg>
 
@@ -345,14 +443,16 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
     <span class="br"><svg class="i" style="width:13px;height:13px"><use href="#i-branch"/></svg><span id="cbBranch">—</span></span>
   </div>
   <span class="status" id="statusPill"><i class="dot" id="statusDot"></i><span id="statusTxt">未连接</span></span>
-  <button class="ghost icon" id="btnSetup" title="连接设置"><svg class="i"><use href="#i-key"/></svg></button>
-  <button class="ghost icon" id="btnRepos" title="选择仓库"><svg class="i"><use href="#i-repo"/></svg></button>
-  <button class="ghost icon" id="btnTheme" title="切换主题"><svg class="i" id="themeIcon"><use href="#i-moon"/></svg></button>
-  <button class="ghost icon" id="btnHelp" title="使用说明"><svg class="i"><use href="#i-help"/></svg></button>
+  <button class="ghost icon hide-m" id="btnSetup" title="连接设置"><svg class="i"><use href="#i-key"/></svg></button>
+  <button class="ghost icon hide-m" id="btnRepos" title="选择仓库"><svg class="i"><use href="#i-repo"/></svg></button>
+  <button class="ghost icon hide-m" id="btnTheme" title="切换主题"><svg class="i" id="themeIcon"><use href="#i-moon"/></svg></button>
+  <button class="ghost icon hide-m" id="btnHelp" title="使用说明"><svg class="i"><use href="#i-help"/></svg></button>
+  <button class="ghost icon" id="btnMore" title="更多"><svg class="i"><use href="#i-dots"/></svg></button>
 </header>
 
 <!-- ================= 连接条 ================= -->
 <div class="setup" id="setup">
+  <div class="setup-head"><span>连接 GitHub 仓库</span><span class="spacer"></span><button class="ghost icon" id="btnSetupClose" title="关闭"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="fld" style="grid-column:span 1">
     <label for="token">Personal Access Token</label>
     <div class="wrap">
@@ -382,6 +482,7 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
       <div class="search"><svg class="i" style="width:14px;height:14px"><use href="#i-search"/></svg><input id="filter" placeholder="筛选文件…  ( Ctrl+K )" spellcheck="false"></div>
       <button class="ghost icon" id="btnRefresh" title="刷新文件树"><svg class="i"><use href="#i-refresh"/></svg></button>
       <button class="ghost icon" id="btnNew" title="新建文件"><svg class="i"><use href="#i-plus"/></svg></button>
+      <button class="ghost icon only-m" id="btnDrawerClose" title="收起"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="tree" id="tree"><div class="empty">连接仓库后显示文件树</div></div>
     <div class="side-foot">
@@ -394,6 +495,7 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
 
   <section class="work">
     <div class="tabs">
+      <button class="ghost icon only-m" id="btnTree" title="文件列表"><svg class="i"><use href="#i-folder"/></svg></button>
       <div class="seg">
         <button class="tab on" data-pane="edit"><svg class="i" style="width:14px;height:14px"><use href="#i-code"/></svg>编辑</button>
         <button class="tab" data-pane="commits"><svg class="i" style="width:14px;height:14px"><use href="#i-commit"/></svg>提交记录</button>
@@ -440,6 +542,21 @@ section.work{display:flex;flex-direction:column;min-width:0;min-height:0;backgro
     </div>
   </section>
 </main>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- ================= 更多菜单（移动端） ================= -->
+<div class="mask" id="moreMask">
+  <div class="modal" style="max-width:380px">
+    <div class="mh"><svg class="i" style="color:var(--accent)"><use href="#i-dots"/></svg>更多<div class="spacer"></div><button class="ghost icon" id="moreClose"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="mb" style="display:flex;flex-direction:column;gap:8px;padding:12px">
+      <button class="sheet-btn" data-act="setup"><svg class="i"><use href="#i-key"/></svg>连接设置</button>
+      <button class="sheet-btn" data-act="repos"><svg class="i"><use href="#i-repo"/></svg>选择仓库</button>
+      <button class="sheet-btn" data-act="theme"><svg class="i"><use href="#i-moon"/></svg>切换深浅主题</button>
+      <button class="sheet-btn" data-act="help"><svg class="i"><use href="#i-help"/></svg>使用说明</button>
+    </div>
+  </div>
+</div>
 
 <!-- ================= 仓库选择 ================= -->
 <div class="mask" id="repoMask">
@@ -659,6 +776,7 @@ async function connect(){
     try{ await loadBranches(); }catch(e){ toast('分支列表读取失败：' + e.message, 'err'); }
 
     document.body.classList.add('connected');
+    document.body.classList.remove('setup-open'); closeDrawer();
     setStatus('@' + me.login, 'on');
     $('#crumbbar').style.display = 'flex';
     $('#cbRepo').textContent = repo.full_name;
@@ -857,6 +975,7 @@ async function openFile(path){
     renderCrumb(path);
     updateGutter(); updateStats(); setDirty(false);
     markActive(path);
+    closeDrawer();
     $('#code').scrollTop = 0; $('#gutter').scrollTop = 0;
   }catch(e){
     toast(e.message, 'err');
@@ -1138,10 +1257,35 @@ document.addEventListener('keydown', e=>{
 });
 
 $('#btnConnect').onclick = connect;
-$('#btnSetup').onclick = ()=>{
-  document.body.classList.toggle('connected');
-  if(!document.body.classList.contains('connected')) $('#token').focus();
-};
+const isMobile = () => window.matchMedia('(max-width: 860px), (max-height: 520px) and (max-width: 1000px)').matches;
+function openSetup(){
+  if(isMobile()){ document.body.classList.add('setup-open'); setTimeout(()=>$('#token').focus(), 80); }
+  else { document.body.classList.toggle('connected'); if(!document.body.classList.contains('connected')) $('#token').focus(); }
+}
+function closeSetup(){ document.body.classList.remove('setup-open'); }
+function openDrawer(){ document.body.classList.add('drawer-open'); $('#scrim').classList.add('on'); }
+function closeDrawer(){ document.body.classList.remove('drawer-open'); $('#scrim').classList.remove('on'); }
+function closeMore(){ $('#moreMask').classList.remove('on'); }
+
+$('#btnSetup').onclick = openSetup;
+$('#btnSetupClose').onclick = closeSetup;
+$('#btnTree').onclick = openDrawer;
+$('#btnDrawerClose').onclick = closeDrawer;
+$('#scrim').onclick = ()=>{ closeDrawer(); closeMore(); closeSetup(); };
+$('#btnMore').onclick = ()=> $('#moreMask').classList.add('on');
+$('#moreClose').onclick = closeMore;
+$('#moreMask').onclick = e=>{ if(e.target.id === 'moreMask') closeMore(); };
+document.querySelectorAll('#moreMask [data-act]').forEach(b=>{
+  b.onclick = ()=>{
+    const act = b.dataset.act;
+    closeMore();
+    if(act === 'setup') openSetup();
+    if(act === 'repos') openRepoPicker();
+    if(act === 'theme'){ document.documentElement.classList.toggle('light'); syncThemeIcon(); savePrefs(); }
+    if(act === 'help') $('#helpMask').classList.add('on');
+  };
+});
+window.addEventListener('resize', ()=>{ if(!isMobile()){ closeDrawer(); closeSetup(); } });
 $('#btnEye').onclick = ()=>{ const t = $('#token'); t.type = t.type === 'password' ? 'text' : 'password'; };
 $('#btnRefresh').onclick = ()=>{ if(!S.owner){ toast('请先连接仓库','err'); return; } S.commitsLoaded = false; loadTree(); };
 $('#btnNew').onclick = newFile;
@@ -1245,7 +1389,11 @@ $('#issueList').innerHTML = '<div class="blank"><svg class="i"><use href="#i-iss
 
 loadPrefs();
 updateGutter(); updateStats(); setDirty(false);
-if(S.token && $('#owner').value.trim() && $('#repo').value.trim()) connect();
+if(S.token && $('#owner').value.trim() && $('#repo').value.trim()){
+  connect();
+}else if(isMobile()){
+  document.body.classList.add('setup-open');
+}
 </script>
 </body>
 </html>
