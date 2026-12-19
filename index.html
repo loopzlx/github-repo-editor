@@ -616,14 +616,16 @@ html.light .scrim{background:rgba(0,0,0,.22)}
       <h4><span class="num">2</span>连接</h4>
       <p>粘贴 Token，填 Owner / Repo（也可直接粘贴仓库网址自动解析），点「连接」。分支会自动列出，可随时切换。</p>
       <h4><span class="num">3</span>读写</h4>
-      <p>左侧点文件即读取；改完填提交说明点「保存并提交」，等价于在网页上新建一次 commit。改路径会写到新路径（原文件保留）；「删除」会生成一次删除提交，可从历史上找回。</p>
+      <p>左侧点文件即读取；改完填提交说明点「保存并提交」，等价于在网页上新建一次 commit。改路径再保存即为重命名/移动（走 Trees API，一个提交完成新增+删除，历史连续）；「删除」会生成一次删除提交，可从历史上找回。</p>
       <h4><span class="num">4</span>图片与下载</h4>
       <p>打开 png / jpg / svg 等会自动显示只读预览；点编辑区右上角「上传」（或手机端「⋯ → 上传图片」）可把图片按 base64 直接提交到仓库，当前是 Markdown 时会顺手插入 <code>![](...)</code> 引用。右上角下载按钮导出当前文件源码；「⋯ → 下载仓库源码（ZIP）」：公开仓库会先探 gh-proxy 镜像（HEAD 探测，超过约 4 秒没响应就自动回落到官方 codeload 直链）；「强制走 gh-proxy 镜像」可手动忽略探测。私有仓库 token 带不过去，只能在浏览器内逐个拉 blob 自己写 zip。</p>
       <h4><span class="num">5</span>草稿保护</h4>
       <p>编辑时每停手 0.7 秒就把内容存到本机；误关页面后重新打开同一文件，顶部会出现「恢复 / 丢弃」提示条。提交成功或删除文件后草稿自动清空。</p>
       <h4><span class="num">6</span>暂存与批量提交</h4>
       <p>改完不想马上提交，点提交栏的「≡ 暂存」把当前改动存进本页暂存区（可连续暂存多个文件）；出现「N 项待提交」后点它，会用一次提交把所有暂存文件一起写进仓库，提交说明取下方输入框。直接改路径再保存即为重命名/移动，历史连续保留。</p>
-      <h4><span class="num">7</span>快捷键</h4>
+      <h4><span class="num">7</span>限流保护</h4>
+      <p>所有写请求之间自动留约 0.4 秒间隔，避开 GitHub 的「内容创建」二级限流；遇到 <code>429</code> 或 403 二级限流会用指数退避自动重试（最多 3 次，优先遵循 <code>Retry-After</code>），页面上会提示还要等几秒。真正撞到每小时调用上限时不会空转，直接提示等额度恢复。</p>
+      <h4><span class="num">8</span>快捷键</h4>
       <p><code>Ctrl/⌘ + S</code> 保存并提交 · <code>Ctrl + K</code> 聚焦文件搜索 · <code>Tab</code> 插入两个空格 · 侧栏右边缘可拖拽调宽。</p>
       <div class="warn"><b>安全提示</b><br>Token 仅存在于页面内存，直接请求 <code>api.github.com</code>，不经过任何第三方服务器；勾选「记住 Token」才会写入本机 localStorage，共用电脑请勿勾选。用完可在 GitHub 撤销。</div>
       <h4><span class="num">5</span>限制</h4>
@@ -737,35 +739,67 @@ function copyText(t){
   }
 }
 
-/* ================= GitHub API ================= */
+/* ================= GitHub API（带节流与限流退避） ================= */
+const WRITE_M = {POST:1, PUT:1, PATCH:1, DELETE:1};
+const MIN_WRITE_GAP = 380;   // 写请求最小间隔，避开「内容创建」二级限流
+let lastWriteAt = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function gateWrite(method){
+  if(!WRITE_M[method]) return;
+  const gap = MIN_WRITE_GAP + Math.floor(Math.random() * 140);
+  const wait = lastWriteAt + gap - Date.now();
+  if(wait > 0) await sleep(wait);
+  lastWriteAt = Date.now();
+}
+function retryAfterMs(res){
+  const h = res.headers && res.headers.get ? res.headers.get('retry-after') : null;
+  const n = h ? parseInt(h, 10) : NaN;
+  return isNaN(n) ? 0 : Math.min(n * 1000, 60000);
+}
 async function api(path, opts){
   opts = opts || {};
+  const method = opts.method || 'GET';
   const headers = {
     'Authorization': 'Bearer ' + S.token,
     'Accept': 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28'
   };
   if(opts.body) headers['Content-Type'] = 'application/json';
-  let res;
-  try{
-    res = await fetch(API + path, {method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined});
-  }catch(e){ throw new Error('网络请求失败，请检查网络或代理'); }
-  S.lastHeaders = res.headers;
-  if(res.status === 204) return null;
-  let txt = '';
-  try{ txt = await res.text(); }catch(e){}
-  let data = null;
-  try{ data = txt ? JSON.parse(txt) : null; }catch(e){}
-  if(!res.ok){
+  const maxRetry = 3;
+  for(let attempt = 0; ; attempt++){
+    await gateWrite(method);
+    let res;
+    try{
+      res = await fetch(API + path, {method: method, headers, body: opts.body ? JSON.stringify(opts.body) : undefined});
+    }catch(e){ throw new Error('网络请求失败，请检查网络或代理'); }
+    S.lastHeaders = res.headers;
+    if(res.status === 204) return null;
+    let txt = '';
+    try{ txt = await res.text(); }catch(e){}
+    let data = null;
+    try{ data = txt ? JSON.parse(txt) : null; }catch(e){}
+    if(res.ok) return data;
+
     let m = (data && data.message) || ('HTTP ' + res.status);
+    const secondary = /secondary rate limit|abuse/i.test(m);
+    const primary = res.status === 403 && /rate limit/i.test(m) && !secondary;
+    // 限流自动退避重试（429 / 二级限流 / 瞬时 5xx）
+    if((res.status === 429 || secondary || res.status === 502 || res.status === 503) && attempt < maxRetry){
+      const base = retryAfterMs(res) || (secondary ? 2000 : 1200);
+      const wait = Math.min(base * Math.pow(2, attempt), 45000) + Math.floor(Math.random() * 400);
+      toast('触发限流，' + Math.round(wait / 100) / 10 + ' 秒后自动重试（第 ' + (attempt + 1) + '/' + maxRetry + ' 次）', 'info');
+      await sleep(wait);
+      continue;
+    }
     if(res.status === 401) m = 'Token 无效或已过期（401）';
-    if(res.status === 403 && /rate limit/i.test(m)) m = '触发 GitHub 限流，请稍后再试';
+    if(res.status === 403 && primary) m = '已达到每小时调用上限（403），请等额度恢复后再试';
+    if(res.status === 403 && secondary) m = '触发二级限流（403）：已重试 ' + attempt + ' 次仍失败，请稍等几分钟';
+    if(res.status === 429) m = '请求过于频繁（429）：已重试 ' + attempt + ' 次仍失败，请稍后再试';
     if(res.status === 404) m = '资源不存在或无权限（404）';
     if(res.status === 409) m = '冲突（409）：文件 SHA 不匹配，可能已被修改，请刷新后重试';
     if(res.status === 422) m = '请求被拒绝（422）：' + m;
     throw new Error(m);
   }
-  return data;
 }
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 
