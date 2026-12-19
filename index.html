@@ -589,7 +589,8 @@ html.light .scrim{background:rgba(0,0,0,.22)}
       <button class="sheet-btn" data-act="repos"><svg class="i"><use href="#i-repo"/></svg>选择仓库</button>
       <button class="sheet-btn" data-act="theme"><svg class="i"><use href="#i-moon"/></svg>切换深浅主题</button>
       <button class="sheet-btn" data-act="upload"><svg class="i"><use href="#i-image"/></svg>上传图片</button>
-      <button class="sheet-btn" data-act="zip"><svg class="i"><use href="#i-download"/></svg>下载仓库源码（ZIP）</button>
+      <button class="sheet-btn" data-act="zip"><svg class="i"><use href="#i-download"/></svg>下载仓库源码（ZIP）<span style="margin-left:auto;color:var(--muted);font-size:11.5px">自动优选镜像</span></button>
+      <button class="sheet-btn" data-act="zipmirror"><svg class="i"><use href="#i-globe"/></svg>强制走 gh-proxy 镜像</button>
       <button class="sheet-btn" data-act="help"><svg class="i"><use href="#i-help"/></svg>使用说明</button>
     </div>
   </div>
@@ -617,7 +618,7 @@ html.light .scrim{background:rgba(0,0,0,.22)}
       <h4><span class="num">3</span>读写</h4>
       <p>左侧点文件即读取；改完填提交说明点「保存并提交」，等价于在网页上新建一次 commit。改路径会写到新路径（原文件保留）；「删除」会生成一次删除提交，可从历史上找回。</p>
       <h4><span class="num">4</span>图片与下载</h4>
-      <p>打开 png / jpg / svg 等会自动显示只读预览；点编辑区右上角「上传」（或手机端「⋯ → 上传图片」）可把图片按 base64 直接提交到仓库，当前是 Markdown 时会顺手插入 <code>![](...)</code> 引用。右上角下载按钮导出当前文件源码；「⋯ → 下载仓库源码（ZIP）」：公开仓库直接跳官方 codeload 直链由 GitHub 服务端打包，私有仓库才在浏览器内逐个拉 blob 自己写 zip。</p>
+      <p>打开 png / jpg / svg 等会自动显示只读预览；点编辑区右上角「上传」（或手机端「⋯ → 上传图片」）可把图片按 base64 直接提交到仓库，当前是 Markdown 时会顺手插入 <code>![](...)</code> 引用。右上角下载按钮导出当前文件源码；「⋯ → 下载仓库源码（ZIP）」：公开仓库会先探 gh-proxy 镜像（HEAD 探测，超过约 4 秒没响应就自动回落到官方 codeload 直链）；「强制走 gh-proxy 镜像」可手动忽略探测。私有仓库 token 带不过去，只能在浏览器内逐个拉 blob 自己写 zip。</p>
       <h4><span class="num">5</span>草稿保护</h4>
       <p>编辑时每停手 0.7 秒就把内容存到本机；误关页面后重新打开同一文件，顶部会出现「恢复 / 丢弃」提示条。提交成功或删除文件后草稿自动清空。</p>
       <h4><span class="num">6</span>暂存与批量提交</h4>
@@ -1305,19 +1306,41 @@ function makeZip(entries){
 }
 
 /* 官方 codeload 直链（公开仓库更快，服务端打包） */
-function codeloadUrl(){
-  return 'https://codeload.github.com/' + S.owner + '/' + S.repo + '/zip/refs/heads/' + S.branch.split('/').map(encodeURIComponent).join('/');
+const MIRROR = 'https://gh-proxy.com/';
+function codeloadUrl(mirror){
+  const base = 'https://codeload.github.com/' + S.owner + '/' + S.repo + '/zip/refs/heads/' + S.branch.split('/').map(encodeURIComponent).join('/');
+  return mirror ? (MIRROR + base) : base;
 }
-function downloadViaCodeload(){
-  toast('正在从 GitHub 直链下载 ' + S.repo + '-' + S.branch + '.zip …', 'ok');
-  location.href = codeloadUrl();
+async function probeMirror(url, ms){
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), ms || 4000);
+  try{
+    const r = await fetch(url, {method:'HEAD', signal:ctrl.signal, cache:'no-store'});
+    return r.ok || r.status === 206;
+  }catch(e){ return false; }
+  finally{ clearTimeout(timer); }
+}
+function downloadViaCodeload(mirror){
+  if(mirror) toast('正在通过 gh-proxy 镜像下载 ' + S.repo + '-' + S.branch + '.zip …', 'ok');
+  else toast('正在从 GitHub 直链下载 ' + S.repo + '-' + S.branch + '.zip …', 'ok');
+  location.href = codeloadUrl(mirror);
 }
 
 /* 下载整仓库源码（ZIP） */
-async function downloadZip(){
+async function downloadZip(mode){
   if(!S.owner){ toast('请先连接仓库','err'); return; }
   const isPrivate = !!(S.repoMeta && S.repoMeta.private);
-  if(!isPrivate){ downloadViaCodeload(); return; }
+  const mirror = mode === 'mirror';
+  if(!isPrivate){
+    if(mode === 'mirror'){ downloadViaCodeload(true); return; }
+    if(mode === 'direct'){ downloadViaCodeload(false); return; }
+    toast('检测 gh-proxy 镜像…', 'info');
+    const ok = await probeMirror(codeloadUrl(true), 4200);
+    if(ok){ downloadViaCodeload(true); }
+    else { toast('镜像 4 秒无响应，改用 GitHub 直连', 'info'); downloadViaCodeload(false); }
+    return;
+  }
+  if(mirror){ toast('镜像不支持私有仓库，改用浏览器内打包','info'); }
   if(!S.tree || !S.tree.length){ await loadTree(); }
   const files = (S.tree || []).slice();
   if(!files.length){ toast('该分支没有文件','err'); return; }
@@ -1648,7 +1671,8 @@ document.querySelectorAll('#moreMask [data-act]').forEach(b=>{
     if(act === 'repos') openRepoPicker();
     if(act === 'theme'){ document.documentElement.classList.toggle('light'); syncThemeIcon(); savePrefs(); }
     if(act === 'help') $('#helpMask').classList.add('on');
-    if(act === 'zip') downloadZip();
+    if(act === 'zip') downloadZip('auto');
+    if(act === 'zipmirror') downloadZip('mirror');
     if(act === 'upload'){ if(!S.owner){ toast('请先连接仓库','err'); return; } $('#fileUpload').click(); }
   };
 });
