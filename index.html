@@ -617,7 +617,7 @@ html.light .scrim{background:rgba(0,0,0,.22)}
       <h4><span class="num">3</span>读写</h4>
       <p>左侧点文件即读取；改完填提交说明点「保存并提交」，等价于在网页上新建一次 commit。改路径会写到新路径（原文件保留）；「删除」会生成一次删除提交，可从历史上找回。</p>
       <h4><span class="num">4</span>图片与下载</h4>
-      <p>打开 png / jpg / svg 等会自动显示只读预览；点编辑区右上角「上传」（或手机端「⋯ → 上传图片」）可把图片按 base64 直接提交到仓库，当前是 Markdown 时会顺手插入 <code>![](...)</code> 引用。右上角下载按钮导出当前文件源码；「⋯ → 下载仓库源码（ZIP）」把整个分支打包成 zip（浏览器内打包，不经过第三方）。</p>
+      <p>打开 png / jpg / svg 等会自动显示只读预览；点编辑区右上角「上传」（或手机端「⋯ → 上传图片」）可把图片按 base64 直接提交到仓库，当前是 Markdown 时会顺手插入 <code>![](...)</code> 引用。右上角下载按钮导出当前文件源码；「⋯ → 下载仓库源码（ZIP）」：公开仓库直接跳官方 codeload 直链由 GitHub 服务端打包，私有仓库才在浏览器内逐个拉 blob 自己写 zip。</p>
       <h4><span class="num">5</span>草稿保护</h4>
       <p>编辑时每停手 0.7 秒就把内容存到本机；误关页面后重新打开同一文件，顶部会出现「恢复 / 丢弃」提示条。提交成功或删除文件后草稿自动清空。</p>
       <h4><span class="num">6</span>暂存与批量提交</h4>
@@ -1304,9 +1304,20 @@ function makeZip(entries){
   return new Blob(parts.concat(central, [new Uint8Array(eocd.buffer)]), {type:'application/zip'});
 }
 
+/* 官方 codeload 直链（公开仓库更快，服务端打包） */
+function codeloadUrl(){
+  return 'https://codeload.github.com/' + S.owner + '/' + S.repo + '/zip/refs/heads/' + S.branch.split('/').map(encodeURIComponent).join('/');
+}
+function downloadViaCodeload(){
+  toast('正在从 GitHub 直链下载 ' + S.repo + '-' + S.branch + '.zip …', 'ok');
+  location.href = codeloadUrl();
+}
+
 /* 下载整仓库源码（ZIP） */
 async function downloadZip(){
   if(!S.owner){ toast('请先连接仓库','err'); return; }
+  const isPrivate = !!(S.repoMeta && S.repoMeta.private);
+  if(!isPrivate){ downloadViaCodeload(); return; }
   if(!S.tree || !S.tree.length){ await loadTree(); }
   const files = (S.tree || []).slice();
   if(!files.length){ toast('该分支没有文件','err'); return; }
